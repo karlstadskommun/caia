@@ -188,7 +188,7 @@ def _stub_stage(name):
             # the same code as the real route.
             body = ('[[SVAR]]\nStubbsvar på din kommentar: jag ändrade ingenting '
                     'på riktigt, men så här ser ett svar ut.\n[[/SVAR]]\n\n' + body)
-        payload = A._gate_answer(body, A._feedback(data), A._history(data)) if name in ('emap', 'baslinje') \
+        payload = A._gate_answer(name, body,A._feedback(data), A._history(data)) if name in ('emap', 'baslinje') \
             else {'output': body}
         # kalkyl carries the numbers the hero card renders from.
         meta = _canned(name + '_meta.json')
@@ -199,11 +199,15 @@ def _stub_stage(name):
     return view
 
 
-if __name__ == '__main__':
+def install_stubs() -> None:
     # Flask keeps the first registered view for a rule, so drop the real one.
     A.app.view_functions['api_intake'] = stub_intake
     A.app.view_functions['api_evidens'] = stub_evidens
     A.app.view_functions['api_evidens_plan'] = stub_evidens_plan
     for stage in ('emap', 'baslinje', 'kalkyl', 'qa', 'rapport'):
         A.app.view_functions['api_' + stage] = _stub_stage(stage)
+
+
+if __name__ == '__main__':
+    install_stubs()
     A.app.run(port=5055, debug=False)

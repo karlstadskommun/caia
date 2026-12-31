@@ -30,3 +30,29 @@ jobs:
           node-version: '22'
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q -rs
+
+  # deploy/server is what someone else runs without us: build the image and
+  # start two municipalities, with no key and no model call.
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Start two municipalities and look at them
+        run: |
+          set -eu
+          cs() { python3 deploy/server/caia_server.py --mapp "$RUNNER_TEMP/caia" "$@"; }
+          cs ny --profil src/caia/kommuner/exempel --slug ett --adress localhost:8091
+          cs ny --profil src/caia/kommuner/exempel --slug 0484 --adress localhost:8092
+          # Exit 1 is right: the AI keys are missing. Everything else must work.
+          cs start > ut.txt && exit 1 || cat ut.txt
+          test "$(grep -c 'i gång, inloggning med lösenord' ut.txt)" = 2
+          test "$(grep -c 'AI-nyckel: SAKNAS' ut.txt)" = 2
+          for port in 8091 8092; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "localhost:$port/login")" = 200
+            test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "localhost:$port/api/kalkyl")" = 401
+          done
+          profiler="$(docker run --rm --entrypoint ls caia-server:lokal src/caia/kommuner)"
+          test "$profiler" = exempel

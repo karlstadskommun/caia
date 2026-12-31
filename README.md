@@ -4,7 +4,7 @@ CAIA estimates the climate effect of a municipal climate action. The user descri
 
 CAIA has two analysis modes, chosen before the analysis starts: *forecast* (potentialläge) for an action that has not been carried out yet, and *follow-up* (uppföljningsläge) for an intervention that has already been made, where the question is what that particular money actually achieved and what remains.
 
-CAIA was developed by Karlstads kommun (the Municipality of Karlstad, Sweden) within Klimatneutrala Karlstad 2030, supported by Viable Cities. Henric Barkman, process manager at Karlstads kommun, brought the tool about: he commissioned it and made the method decisions. The code was written with the AI assistant Demi, which runs on Claude. This is version 1.1.1; the first public release was 1.0.0.
+CAIA was developed by Karlstads kommun (the Municipality of Karlstad, Sweden) within Klimatneutrala Karlstad 2030, supported by Viable Cities. Henric Barkman, process manager at Karlstads kommun, brought the tool about: he commissioned it and made the method decisions. The code was written with the AI assistant Demi, which runs on Claude. This is version 1.2.0; the first public release was 1.0.0.
 
 **Language.** The user interface, the prompts and most of the documentation are in Swedish. This README is also available in Swedish: [README.sv.md](README.sv.md).
 
@@ -76,11 +76,12 @@ The same analysis without a browser, on one of the reference packages:
 
 ## Set up for a municipality
 
+- **One or several municipalities on one server, with Docker**: [next/SERVER.md](next/SERVER.md) (in Swedish). One command builds a municipality profile from open data and sets it up with its own address, login and AI key.
 - **Own server** (Linux, gunicorn, nginx): [next/INSTALL.md](next/INSTALL.md).
 - **Vercel**: [next/DEPLOY.md](next/DEPLOY.md).
 - **A new municipality profile**: copy `next/src/caia/kommuner/exempel/`, fill it in, and point CAIA at it with `CAIA_KOMMUN` or `CAIA_KOMMUN_DIR`. INSTALL.md step 2, and the data file formats in [docs/DATAFORMAT.md](docs/DATAFORMAT.md).
 
-Before an installation is opened to staff: the text users write is sent to a language model provider outside the municipality, through your own OpenRouter account. By default OpenRouter may route the calls to providers outside the EU. To keep them in the EU you need OpenRouter's Business plan and `CAIA_OPENROUTER_REGION=eu`, and the server must be in the EU too ([next/INSTALL.md](next/INSTALL.md)). What the documentation says about Karlstad's installation staying in the EU describes Karlstad's settings, not the code. Tell users not to write personal data, as the user guide does.
+Before an installation is opened to staff: the text users write is sent to a language model provider outside the municipality, through your own OpenRouter account. By default OpenRouter may route the calls to providers outside the EU. To keep them in the EU you need OpenRouter's Business plan and `CAIA_OPENROUTER_REGION=eu`, and the server must be in the EU too ([next/INSTALL.md](next/INSTALL.md)). What the documentation says about Karlstad's installation staying in the EU describes Karlstad's settings, not the code. Tell users not to write personal data, as the user guide does. What they write when they correct a step is saved word for word in the report's last section, *Användarens korrigeringar* (the user's corrections).
 
 ## Documentation (Swedish)
 

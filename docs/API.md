@@ -34,18 +34,22 @@ Varje route som anropar en modell räknas: högst 20 anrop per minut och 150 per
 
 | # | Route | Modell | Tar | Svar |
 |---|---|---|---|---|
-| 1 | `/api/intake` | Opus 5.5 | 20–60 s | `{"status": "clarifying", "message"}` eller `{"status": "complete", "message", "profile_text", "profiles", "preamble"}` |
-| 2 | `/api/emap` | Sonnet 5.5 | 30–90 s | `{"output"}`; med `"feedback": true` även `"reply"` |
-| 3 | `/api/baslinje` | Sonnet 5.5 | 60–150 s | `{"output"}`; med `"feedback": true` även `"reply"` |
+| 1 | `/api/intake` | Opus 5.5 | 20–60 s | `{"status": "clarifying", "message"}` eller `{"status": "complete", "message", "profile_text", "profiles", "preamble"}`; med `"feedback": true` även `"change"` när profilen är färdig |
+| 2 | `/api/emap` | Sonnet 5.5 | 30–90 s | `{"output"}`; med `"feedback": true` även `"reply"` och, när `output` inte är tom, `"change"` |
+| 3 | `/api/baslinje` | Sonnet 5.5 | 60–150 s | `{"output"}`; med `"feedback": true` även `"reply"` och, när `output` inte är tom, `"change"` |
 | 4a | `/api/evidens/plan` | ingen | direkt | `{"drivers": [{"number", "name"}]}` |
 | 4b | `/api/evidens/part` | Opus 5.5 | 100–220 s | `{"number", "name", "text"}` |
-| 4c | `/api/evidens/merge` | Opus 5.5 | 60–150 s | `{"output", "evidence", "corrected"}` |
-| 4 | `/api/evidens` | Opus 5.5 | 160–280 s | `{"output", "evidence"}` (reserv när 4a ger noll drivare) |
+| 4c | `/api/evidens/merge` | Opus 5.5 | 60–150 s | `{"output", "evidence", "corrected"}`; med `"feedback": true` även `"change"` |
+| 4 | `/api/evidens` | Opus 5.5 | 160–280 s | `{"output", "evidence"}` (reserv när 4a ger noll drivare); med `"feedback": true` även `"change"` |
 | 5 | `/api/kalkyl` | Sonnet 5.5 | 60–180 s | se nedan |
 | 6 | `/api/qa` | Opus 5.5 | 60–150 s | `{"output"}` |
-| 7 | `/api/rapport` | Sonnet 5.5 | 60–180 s | `{"output"}` (markdown, slutar med kalkylmotorns tekniska bilaga) |
+| 7 | `/api/rapport` | Sonnet 5.5 | 60–180 s | `{"output"}` (markdown, slutar med kalkylmotorns tekniska bilaga); med `"corrections"` även `"korrigeringar_md"` |
 
 `"feedback": true` skickar sidan när användaren skriver i chatten vid stegets eget stopp. Servern lägger då kommentaren i en ram som ber modellen om ett kort svar och hela den uppdaterade versionen (`caia/feedback.py`), och delar svaret: `reply` går till chatten, `output` (bara versionen) till panelen och historiken. Är `output` tom står den tidigare versionen kvar. Utan flaggan svarar stegen som förut.
+
+`change` är en lista med rader som säger vilka tal och korta val som skiljer den nya versionen från den som kommentaren gällde (`caia/korrigeringar.py`), till exempel `"Drivare 1 · A0: 3,0e6 → 2,5e6"`. Tom lista: inget sådant ändrades. Versionen före är historikens näst sista tur. Vid profilen kan en följdfråga stå där, så sidan skickar då profilen som kommentaren gällde i `"before"` (text, högst 200 000 tecken).
+
+`"corrections"` till `/api/rapport` är sidans lista över rättelserna vid stoppen: objekt med `step` (`intake`, `emap`, `baslinje`, `evidens` eller `kalkyl` för en omräkning), `text` (det användaren skrev), `reply` (CAIA:s svar i chatten), `changes` (raderna ur `change`) och `outcome` (`ny version` eller `oförändrad`). Svaret får då `korrigeringar_md`, avsnittet *Användarens korrigeringar* som färdig markdown, som klienten lägger sist i rapporten, efter *Talens ursprung*, på samma sätt som `kallmarkering_md`. En tom lista ger ett avsnitt som säger att användaren godkände varje steg. Utan nyckeln skrivs inget avsnitt; batchverktyget skickar den inte. En lista som inte har den formen, eller fler än 200 poster, ger 400 innan modellen anropas; över 40 poster visar avsnittet de 40 första.
 
 Tiderna är ungefärliga, uppmätta på referenspaketen i september 2026.
 

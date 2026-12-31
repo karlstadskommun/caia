@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import tempfile
+from pathlib import Path
 
 import pytest
 from test_report_row import _inline_script
@@ -56,7 +57,7 @@ GATE_STUBS = """
 let runToken = 0;
 const shown = [];
 const state = {history: [{role: 'user', content: 'Åtgärd'}, {role: 'assistant', content: 'antaganden'}],
-               running: false, phase: 'assumptions'};
+               running: false, phase: 'assumptions', corrections: [], pendingIntake: null, pendingRecalc: null};
 function showApprove(on) { shown.push(on); }
 function setInputEnabled() {}
 function panelSection() { return null; }
@@ -146,7 +147,7 @@ const document = {
 let runToken = 0;
 const shown = [], said = [];
 const state = {history: [{role: 'user', content: 'Åtgärd'}, {role: 'assistant', content: 'EMAP VERSION 1'}],
-               running: false, phase: 'emap', mode: 'potential'};
+               running: false, phase: 'emap', mode: 'potential', corrections: [], pendingIntake: null, pendingRecalc: null};
 const PANEL_STEPS = {emap: {num: 2, title: 'EMAP'}};
 const STEP_LABELS = {emap: 'EMAP'};
 function showApprove(on) { shown.push(on); }
@@ -181,7 +182,8 @@ def _gate_rerun_program(post_step: str, then: str = '') -> str:
   console.log(JSON.stringify({before, panel: sec.dump(), className: sec.className,
     sameNode: sec.childNodes.includes(kept), history: state.history.length,
     phase: state.phase, approveShown: shown[shown.length - 1], said, voiced,
-    last: state.history[state.history.length - 1], sent: globalThis.sent || null}));
+    last: state.history[state.history.length - 1], sent: globalThis.sent || null,
+    corrections: state.corrections}));
 })();
 """
 
@@ -295,24 +297,29 @@ def test_neither_reply_nor_version_is_a_failed_rerun():
 
 # ---------- intake: no approving a profile that is being rewritten ----------
 
-def _intake_program(reply: str) -> str:
+def _intake_program(reply: str, then: str = '') -> str:
     js = _inline_script()
     return GATE_STUBS.replace("phase: 'assumptions'", "phase: 'profile'") + """
 const input = {value: 'Lägg till att bussen är eldriven', style: {}};
 document.getElementById = (id) => id === 'chatInput' ? input : {};
 function addUser() {} function addSpinner() {} function removeSpinner() {}
 function addVoice() {} function renderProfiles() {} function lockMode() {}
-async function authFetch(url, opts) { return REPLY; }
-""".replace('REPLY', reply) + _between(js, 'const BRIDGE = {', '// Run a sequence of pipeline stages') \
+const bodies = [];
+// One reply per call; the last one repeats.
+const REPLIES = [__REPLIES__];
+async function authFetch(url, opts) { bodies.push(JSON.parse(opts.body)); return REPLIES.length > 1 ? REPLIES.shift() : REPLIES[0]; }
+""".replace('__REPLIES__', reply) + _between(js, 'const BRIDGE = {', '// Run a sequence of pipeline stages') \
         + _between(js, '// Park the user at a gate', '// Show an intermediate agent') \
         + _between(js, 'async function sendMessage()', '/* ---------- pipeline') + """
 (async () => {
   const before = state.history.length;
   await sendMessage();
+  THEN
   console.log(JSON.stringify({before, after: state.history.length, phase: state.phase,
-                              approveShown: shown[shown.length - 1]}));
+                              approveShown: shown[shown.length - 1], bodies,
+                              corrections: state.corrections, pending: state.pendingIntake}));
 })();
-"""
+""".replace('THEN', then)
 
 
 def test_approve_is_hidden_while_intake_asks_a_follow_up_question():
@@ -373,7 +380,7 @@ def test_a_failed_list_says_so_instead_of_claiming_there_is_nothing_saved():
     ('Invalid login credentials', 'Fel e-postadress eller lösenord.'),
     ('Email not confirmed', 'inte bekräftat'),
     ('User already registered', 'redan ett konto'),
-    ('Password should be at least 6 characters.', 'för kort'),
+    ('Password should be at least 12 characters.', 'minst 12 tecken'),
     ('email rate limit exceeded', 'fler mejl'),
     ('For security purposes, you can only request this after 52 seconds.', 'Vänta en minut'),
     ('New password should be different from the old password.', 'annat lösenord'),
@@ -384,6 +391,14 @@ def test_supabase_login_errors_reach_the_user_in_swedish(english, swedish):
     program = _between(js, 'const AUTH_MESSAGES', 'async function handleAuth') + \
         f'console.log(JSON.stringify({{s: authMessage({{message: {json.dumps(english)}}})}}));'
     assert swedish in _node(program)['s']
+
+
+def test_the_page_names_one_password_length_everywhere():
+    # The Supabase project's setting decides (INSTALL.md, step 4 A). A page that
+    # says 6 while the project requires 12 sends the user round in a circle.
+    source = (Path(__file__).resolve().parents[1] / 'src/caia/web/app.py').read_text(encoding='utf-8')
+    assert re.findall(r'minst (\d+) tecken', source) == ['12'] * 4
+    assert 'pw.length < 12' in _inline_script()
 
 
 # ---------- a headline read from the report text says so ----------
@@ -554,8 +569,8 @@ def test_the_new_analysis_button_goes_through_the_question():
 def test_a_failed_first_message_comes_back_to_the_input_and_frees_the_mode():
     js = _inline_script()
     program = GATE_STUBS.replace(
-        "{history: [{role: 'user', content: 'Åtgärd'}, {role: 'assistant', content: 'antaganden'}],\n               running: false, phase: 'assumptions'}",
-        "{history: [], running: false, phase: 'idle', mode: 'potential'}") + """
+        "{history: [{role: 'user', content: 'Åtgärd'}, {role: 'assistant', content: 'antaganden'}],\n               running: false, phase: 'assumptions', corrections: [], pendingIntake: null, pendingRecalc: null}",
+        "{history: [], running: false, phase: 'idle', mode: 'potential', corrections: [], pendingIntake: null, pendingRecalc: null}") + """
 const input = {value: 'Gratis kollektivtrafik för unga', style: {}};
 document.getElementById = (id) => id === 'chatInput' ? input : {};
 const locks = [];
@@ -638,6 +653,15 @@ def test_the_chart_caption_states_the_headline_average_and_the_target_year():
 def test_a_series_that_cannot_be_drawn_falls_back_to_the_range_bar(series):
     out = _chart(f"{{target_year: 2030, window: [2026, 2030], series: {series}}}")
     assert out['chart'] == 'none' and out['track'] == ''
+
+
+def test_the_band_holds_the_middle_line_when_the_scenarios_are_out_of_order():
+    # Medel is above both ends in 2030, so the band has to reach the line there.
+    out = _chart("""{target_year: 2030, window: [], series: {years: [2029, 2030],
+      min: [10, 10], med: [20, 40], max: [30, 30]}}""")
+    band = re.search(r'class="chart-band" points="([^"]+)"', out['svg']).group(1).split()
+    line = re.search(r'class="chart-line" points="([^"]+)"', out['svg']).group(1).split()
+    assert line[1] in band and line[0] not in band, (band, line)
 
 
 def test_the_caption_writes_the_headline_as_the_card_shows_it():
@@ -1110,3 +1134,114 @@ def test_a_baslinje_already_written_with_headings_is_left_as_it_is():
     out = _node(_split_program(
         'console.log(JSON.stringify({same: baslinjeHeadings(' + json.dumps(md) + ') === ' + json.dumps(md) + '}));'))
     assert out['same'] is True
+
+
+# ---------- the user's corrections, kept for the report's last section ----------
+# Henric 2026-11-11: every report says how the user corrected the tool. The
+# page collects what was written at each gate and what it changed; the
+# server writes the section (caia/korrigeringar.py).
+
+def test_a_correction_at_a_gate_is_kept_with_the_reply_and_what_changed():
+    out = _node(_gate_rerun_program(
+        "return {ok: true, data: {reply: 'Jag ändrade A0.', output: 'EMAP VERSION 2',"
+        " change: ['Drivare 1 · A0: 3,0e6 → 2,5e6']}};"))
+    assert out['corrections'] == [{'step': 'emap', 'text': 'Byt nivå till strategisk',
+                                   'reply': 'Jag ändrade A0.', 'changes': ['Drivare 1 · A0: 3,0e6 → 2,5e6'],
+                                   'outcome': 'ny version'}]
+
+
+def test_a_reply_without_a_new_version_is_kept_as_unchanged():
+    out = _node(_gate_rerun_program(
+        "return {ok: true, data: {reply: 'Nivån är System eftersom ...', output: ''}};"))
+    assert out['corrections'] == [{'step': 'emap', 'text': 'Byt nivå till strategisk',
+                                   'reply': 'Nivån är System eftersom ...', 'changes': [],
+                                   'outcome': 'oförändrad'}]
+
+
+@pytest.mark.parametrize('post_step', [
+    "return {ok: false, data: {error: 'Modellen svarade inte.'}};",
+    "throw new Error('Failed to fetch');",
+    "return {ok: true, data: {reply: '', output: '  '}};",
+    "return {ok: true, data: {output: 'EMAP VERSION 2 GÅR INTE ATT RITA', change: ['x']}};",
+])
+def test_a_comment_that_was_never_applied_is_no_correction(post_step):
+    # The history drops the comment again; the report must not claim it.
+    assert _node(_gate_rerun_program(post_step))['corrections'] == []
+
+
+PROFILE_DONE = ("{ok: true, status: 200, jsonSafe: async () => ({status: 'complete', message: 'PROFIL 2',"
+                " profiles: [{}], preamble: 'Jag lade till elbussen.', change: ['Profil 1 · Fordon: diesel → el']})}")
+INTAKE_ASKS = "{ok: true, status: 200, jsonSafe: async () => ({status: 'clarifying', message: 'Hur många bussar?'})}"
+
+
+def test_a_comment_at_the_profile_gate_is_a_correction_against_the_profile_on_screen():
+    out = _node(_intake_program(PROFILE_DONE))
+    # The server compares with the profile the comment is about.
+    assert out['bodies'][0]['feedback'] is True and out['bodies'][0]['before'] == 'antaganden'
+    assert out['corrections'] == [{'step': 'intake', 'text': 'Lägg till att bussen är eldriven',
+                                   'reply': 'Jag lade till elbussen.', 'changes': ['Profil 1 · Fordon: diesel → el'],
+                                   'outcome': 'ny version'}]
+    assert out['pending'] is None
+
+
+def test_a_question_from_intake_and_its_answer_make_one_correction():
+    out = _node(_intake_program(INTAKE_ASKS + ', ' + PROFILE_DONE,
+                                then="input.value = '12 bussar'; await sendMessage();"))
+    assert len(out['bodies']) == 2
+    # Both calls compare with the profile at the gate, not with the question.
+    assert all(b['feedback'] is True and b['before'] == 'antaganden' for b in out['bodies'])
+    assert out['corrections'] == [{
+        'step': 'intake',
+        'text': 'Lägg till att bussen är eldriven\n\nSvar på verktygets fråga: 12 bussar',
+        'reply': 'Hur många bussar?\n\nJag lade till elbussen.',
+        'changes': ['Profil 1 · Fordon: diesel → el'], 'outcome': 'ny version'}]
+
+
+def test_a_failed_intake_call_at_the_gate_leaves_no_correction_waiting():
+    out = _node(_intake_program(
+        "{ok: false, status: 502, jsonSafe: async () => ({error: 'Modellen svarade inte.'})}"))
+    assert out['corrections'] == [] and out['pending'] is None
+
+
+def test_the_first_description_of_the_action_is_no_correction():
+    program = _intake_program(PROFILE_DONE).replace(
+        "{history: [{role: 'user', content: 'Åtgärd'}, {role: 'assistant', content: 'antaganden'}],\n"
+        "               running: false, phase: 'profile', corrections: [], pendingIntake: null, pendingRecalc: null}",
+        "{history: [], running: false, phase: 'idle', mode: 'potential', corrections: [], pendingIntake: null, pendingRecalc: null}")
+    assert "phase: 'idle'" in program
+    out = _node(program)
+    assert 'feedback' not in out['bodies'][0] and 'before' not in out['bodies'][0]
+    assert out['corrections'] == []
+
+
+@pytest.mark.parametrize('was, now, line', [
+    ({'net': 216, 'year': 2030}, {'net': 180, 'year': 2030}, 'Resultatet: 216 → 180 ton CO₂e år 2030'),
+    ({'net': 216, 'year': 2030}, {'net': 216.2, 'year': 2030}, 'Resultatet blev detsamma: 216 ton CO₂e år 2030'),
+    (None, {'cons': 12}, 'Resultatet: 12 ton CO₂e per år'),
+    ({'net': 216}, None, 'Resultatet: programmet kunde inte räkna om kalkylen'),
+])
+def test_a_recalculation_says_how_the_result_moved(was, now, line):
+    js = _inline_script()
+    program = _between(js, 'function fmt(n)', '\n}\n') + '\n}\n' \
+        + _between(js, '// The corrections as the report step gets them', 'function recalcOutcome') + f"""
+const entry = {{step: 'kalkyl', text: '- Enheten ser fel ut', reply: '', changes: [], outcome: 'ny version'}};
+const state = {{corrections: [entry], pendingRecalc: {{entry, was: {json.dumps(was)}}}, headline: {json.dumps(now)}}};
+console.log(JSON.stringify(reportCorrections()));
+"""
+    out = _node(program)
+    assert len(out) == 1 and len(out[0]['changes']) == 1
+    assert out[0]['changes'][0].startswith(line)
+
+
+def test_the_report_step_gets_the_corrections_and_appends_the_section_last():
+    js = _inline_script()
+    stages = _between(js, 'async function runStages(stages)', '\n}\n')
+    assert "step === 'rapport' ? {corrections: reportCorrections()} : undefined" in stages
+    assert 'postStep(step, state.history, extra)' in stages
+    # After the source section: the corrections are the report's last part.
+    assert 'withKallmarkering(withKallmarkering(data.output, state.kallmarkeringMd), data.korrigeringar_md)' in stages
+    reset = _between(js, 'function resetAll', '\n}\n')
+    assert 'corrections: [], pendingIntake: null, pendingRecalc: null' in reset
+    # A failed recalculation takes its correction back with the rest.
+    recalc = _between(js, 'async function recalcWithQa', '\n}\n')
+    assert 'corrections: correctionsWas' in recalc

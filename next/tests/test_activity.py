@@ -62,6 +62,58 @@ def test_the_worked_example_in_km():
                                '50 000–200 000), i snitt 70 000 km mindre per år 2026–2030')
 
 
+# The server package's reference run (04-laddpunkter, 2026-12-24): ΔA is a product
+# of three assumptions that pull in different directions, 6,4 / 12 / 11 % in
+# min / medel / max. A_BAU 2030 = 15 × 1,2^6 = 44,79 cars, so 2,87 / 5,37 / 4,93.
+# The text said "5,4 ... spann 2,9–4,9": the number was outside its own span.
+def _new_cars(da=(0.064, 0.12, 0.11)):
+    return _drv(name='Tillverkning av nya elbilar', a0=15.0, a0_unit='elbilar/år', ef0=8000.0,
+                ef0_unit='kg CO2e/elbil', g_a=0.2, g_ef=-0.015,
+                delta_a=dict(zip(('min', 'med', 'max'), da)),
+                ramp={'start_year': 2028, 'full_effect_year': 2028, 'profile': 'stegvis'})
+
+
+def test_the_span_covers_medel_when_the_scenarios_are_out_of_order():
+    ac = activity_changes(_model(_new_cars()))
+    assert ac['rows'][0]['text'].startswith(
+        '5,4 elbilar mer år 2030 än utan åtgärden (12 %, spann 2,9–5,4 där medel är högst)')
+    assert any(n.startswith('Där medel står som högst') for n in ac['notes'])
+
+
+def test_the_span_covers_medel_when_it_is_the_lowest():
+    # 44,79 × 0,05 = 2,2 against 2,9 (min) and 4,9 (max).
+    ac = activity_changes(_model(_new_cars((0.064, 0.05, 0.11))))
+    assert '(5 %, spann 2,2–4,9 där medel är lägst)' in ac['rows'][0]['text']
+    assert any(n.startswith('Där medel står som högst') for n in ac['notes'])
+
+
+def test_min_and_max_alike_still_show_the_span_to_medel():
+    # A reference run had 9,33 / 14,7 / 9,33 %: no span was shown at all.
+    ac = activity_changes(_model(_new_cars((0.0933, 0.147, 0.0933))))
+    assert 'spann 4,2–6,6 där medel är högst' in ac['rows'][0]['text']
+
+
+def test_a_decrease_says_highest_about_the_size_of_the_change():
+    # 1 000 000 km: 50 000, 200 000 and 100 000 km less.
+    text = _text(_model(_drv(delta_a={'min': -0.05, 'med': -0.2, 'max': -0.1})))
+    assert text.startswith('200 000 km mindre år 2030')
+    assert 'spann 50 000–200 000 där medel är högst' in text
+
+
+def test_only_the_row_that_is_out_of_order_says_so():
+    # The second driver's medel equals its min: an end of its span, in order.
+    ac = activity_changes(_model(_new_cars(), _drv(delta_a={'min': -0.1, 'med': -0.1, 'max': -0.2})))
+    assert 'där medel är högst' in ac['rows'][0]['text']
+    assert 'spann 100 000–200 000)' in ac['rows'][1]['text']
+
+
+def test_scenarios_in_order_get_no_note_about_the_span():
+    for da in ((0.064, 0.11, 0.12), (0.12, 0.11, 0.064)):
+        ac = activity_changes(_model(_new_cars(da)))
+        assert 'spann 2,9–5,4)' in ac['rows'][0]['text']
+        assert not any('medel' in n for n in ac['notes'])
+
+
 # HVO for diesel: 35 000 litres, ΔEF −60 % (min −30, max −85), full effect 2027.
 # 2030: 60 % lower per litre, so at least 0,6 × 35 000 = 21 000 litres without
 # emissions. Average 2026-2030: 2026 is 0, then four years of 21 000: 16 800,

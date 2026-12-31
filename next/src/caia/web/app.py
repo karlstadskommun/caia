@@ -55,6 +55,9 @@ from caia.calc.schema import plain
 from caia.data.parameters import get_data_context, parameter_view, parse_file_register, parse_parameter_library
 from caia.evidence import parse_evidence
 from caia.feedback import frame_history, previous_version, split_reply
+from caia.korrigeringar import HEADING as KORRIGERINGAR_RUBRIK
+from caia.korrigeringar import CorrectionError, change_lines
+from caia.korrigeringar import render as render_korrigeringar
 from caia.kallmarkering import KONTROLL_FEL as KALLOR_KONTROLL_FEL
 from caia.kallmarkering import RUBRIK as KALLOR_RUBRIK
 from caia.kallmarkering import SAKNAS as KALLOR_SAKNAS
@@ -86,13 +89,13 @@ LICENSE_NOTE = 'Öppen källkod under EUPL 1.2.'
 # clientlibs/package.json names the same versions for Dependabot, and a test
 # holds the two together.
 PAGE_LIBS = {
-    'marked': ('https://cdn.jsdelivr.net/npm/marked@18.2.0/lib/marked.umd.js',
-               'sha384-DDYDxilZ1LlqPSbaRHlrwh12h+3fUewuQj7HjscrZIWt5bGyQ+n0DHtIoZE3i3zU'),
-    'dompurify': ('https://cdn.jsdelivr.net/npm/dompurify@3.4.17/dist/purify.min.js',
-                  'sha384-P0JNneQf81HOl9VwNXK76cQ9VMD6Nfsnepxb0cCOg8+UzEdzgPHAPV4wVQrvYQSx'),
+    'marked': ('https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.umd.js',
+               'sha384-q0Ed2cIgG59L08dbSZaVh5GSCi24H034ZHkNOQP6BLSNbmwkJR1wgtdzhmCWOcQy'),
+    'dompurify': ('https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js',
+                  'sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV'),
     '@supabase/supabase-js': (
-        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js',
-        'sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O'),
+        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
+        'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV'),
 }
 
 
@@ -151,7 +154,7 @@ def _page_context() -> dict:
             'libs': PAGE_LIBS,
             # The lines that open a section the program writes into a report
             # (see sanitizedFragment in the page).
-            'program_headings': [APPENDIX_HEADING, KALLOR_RUBRIK]}
+            'program_headings': [APPENDIX_HEADING, KALLOR_RUBRIK, KORRIGERINGAR_RUBRIK]}
 
 CAIA_PASSWORD = os.environ.get('CAIA_PASSWORD', '')
 # Explicit opt-in for running without any auth at all. Local dev only.
@@ -1798,7 +1801,7 @@ body {
     <div id="authForm">
       <input type="email" id="authEmail" placeholder="E-post" autocomplete="email" autofocus>
       <input type="password" id="authPassword" placeholder="L&#xF6;senord" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleAuth()">
-      <div id="authSignupHint" class="auth-hint" style="display:none">Anv&#xE4;nd din jobbadress. L&#xF6;senordet ska ha minst 6 tecken. Du f&#xE5;r ett mejl med en l&#xE4;nk att bekr&#xE4;fta kontot med.</div>
+      <div id="authSignupHint" class="auth-hint" style="display:none">Anv&#xE4;nd din jobbadress. L&#xF6;senordet ska ha minst 12 tecken. Du f&#xE5;r ett mejl med en l&#xE4;nk att bekr&#xE4;fta kontot med.</div>
       <div id="authError" class="error" style="display:none"></div>
       <a href="#" id="authResend" class="auth-link" style="display:none" onclick="resendConfirmation(event)">Skicka bekr&#xE4;ftelsemejlet igen</a>
       <button onclick="handleAuth()" id="authSubmitBtn">Logga in</button>
@@ -1811,7 +1814,7 @@ body {
       </div>
     </div>
     <div id="newPasswordForm" style="display:none">
-      <p style="margin-top:0">V&#xE4;lj ett nytt l&#xF6;senord, minst 6 tecken.</p>
+      <p style="margin-top:0">V&#xE4;lj ett nytt l&#xF6;senord, minst 12 tecken.</p>
       <input type="password" id="newPassword" placeholder="Nytt l&#xF6;senord" autocomplete="new-password" onkeydown="if(event.key==='Enter')saveNewPassword()">
       <div id="newPasswordError" class="error" style="display:none"></div>
       <button onclick="saveNewPassword()" id="newPasswordBtn">Spara och logga in</button>
@@ -1896,7 +1899,7 @@ body {
       <ul class="start-notes">
         <li><b>R&#xE4;knar med data f&#xF6;r {{ kommun.namn }}.</b> Utsl&#xE4;pp, resvanor och parameterbiblioteket kommer d&#xE4;rifr&#xE5;n. En &#xE5;tg&#xE4;rd som &#xE4;r t&#xE4;nkt f&#xF6;r en annan kommun r&#xE4;knas som om den genomf&#xF6;rdes i {{ kommun.ort }}, s&#xE5; l&#xE4;s resultatet som ett exempel p&#xE5; metoden.</li>
         <li><b>R&#xE4;kna med 7 till 30 minuter per analys.</b> Den stannar fyra g&#xE5;nger s&#xE5; att du kan granska, r&#xE4;tta i chatten och godk&#xE4;nna innan den r&#xE4;knar vidare. Hur l&#xE5;ng tid det tar beror mest p&#xE5; hur noga du l&#xE4;ser och svarar.</li>
-        <li><b>Skriv inga personuppgifter.</b> Texten skickas till en AI-spr&#xE5;kmodell hos en extern leverant&#xF6;r.</li>
+        <li><b>Skriv inga personuppgifter.</b> Texten skickas till en AI-spr&#xE5;kmodell hos en extern leverant&#xF6;r, och det du skriver n&#xE4;r du r&#xE4;ttar ett steg st&#xE5;r kvar i den sparade rapporten.</li>
       </ul>
       <div class="attribution">{{ origin }} {{ license_note }}</div>
     </div>
@@ -2017,7 +2020,12 @@ const STEP_LABELS = {
 // `headline` is the deterministic calc's terr/cons/net from the kalkyl step. It
 // is what the hero shows and what gets saved with the report; null when the
 // pipeline fell back to LLM math and there is no computed number to save.
-let state = { phase: 'idle', history: [], reportMarkdown: null, running: false, profiles: null, headline: null, kallmarkeringMd: null, mode: 'potential' };
+// corrections: what the user wrote at the gates and what it changed, for the
+// report's last section (caia/korrigeringar.py). pendingIntake: a comment at
+// the profile gate while intake is still asking about it. pendingRecalc: a
+// recalculation whose result is not in yet.
+let state = { phase: 'idle', history: [], reportMarkdown: null, running: false, profiles: null, headline: null, kallmarkeringMd: null, mode: 'potential',
+              corrections: [], pendingIntake: null, pendingRecalc: null };
 // The two analyses (caia/mode.py). Every step request carries the mode; the
 // server is stateless and appends the follow-up rules when it says so.
 const MODES = {
@@ -2120,7 +2128,9 @@ function stepStatus(step, label) {
 // calculation a total with a driver silently missing.
 // `extra` goes along with the request: {feedback: true} on a re-run from the
 // step's own gate, so the server can ask for a reply and a version apart
-// (caia/feedback.py). Evidens has no such reply and leaves it out.
+// (caia/feedback.py). Evidens has no such reply, but the merge and the
+// single-call fallback take it too: the server answers with which values the
+// new version changed, for the report's section on the user's corrections.
 async function postStep(step, history, extra) {
   const token = runToken;
   const retrying = () => { if (token === runToken) stepStatus(step, 'försöker igen...'); };
@@ -2131,7 +2141,7 @@ async function postStep(step, history, extra) {
   // whose results the caller would throw away.
   if (token !== runToken) return {ok: false, data: {error: 'Avbruten'}};
   const drivers = plan.data.drivers || [];
-  if (!drivers.length) return postRetrying('/api/evidens', {history}, STEP_RETRY_MS, retrying);
+  if (!drivers.length) return postRetrying('/api/evidens', Object.assign({history}, extra), STEP_RETRY_MS, retrying);
   let done = 0;
   const again = new Set();
   const showProgress = () => {
@@ -2153,7 +2163,7 @@ async function postStep(step, history, extra) {
     return {ok: false, data: {error: 'Antagandena kunde inte tas fram för ' + why + '. Steget avbröts så att kalkylen inte räknar på ett ofullständigt underlag. Försök igen.'}};
   }
   stepStatus('evidens', 'stämmer av drivarna mot varandra...');
-  return postRetrying('/api/evidens/merge', {history, parts: parts.map(p => ({number: p.data.number, text: p.data.text}))},
+  return postRetrying('/api/evidens/merge', Object.assign({history, parts: parts.map(p => ({number: p.data.number, text: p.data.text}))}, extra),
                       STEP_RETRY_MS, retrying);
 }
 
@@ -2191,7 +2201,7 @@ const AUTH_MESSAGES = [
   [/invalid login credentials/i, 'Fel e-postadress eller lösenord.'],
   [/email not confirmed/i, 'Kontot är inte bekräftat än. Öppna länken i mejlet, logga sedan in. Hittar du inget mejl: skicka ett nytt nedan.'],
   [/already registered|already been registered/i, 'Det finns redan ett konto med den adressen. Logga in i stället.'],
-  [/password should be at least/i, 'Lösenordet är för kort. Det ska ha minst 6 tecken.'],
+  [/password should be at least/i, 'Lösenordet är för kort. Det ska ha minst 12 tecken.'],
   [/should be different from the old/i, 'Välj ett annat lösenord än det gamla.'],
   [/only request this after|security purposes/i, 'Vänta en minut innan du ber om ett nytt mejl.'],
   [/email rate limit/i, 'Det går inte att skicka fler mejl just nu. Försök igen om en stund.'],
@@ -2302,7 +2312,7 @@ async function saveNewPassword() {
   const errEl = document.getElementById('newPasswordError');
   const btn = document.getElementById('newPasswordBtn');
   const fail = (text) => { errEl.textContent = text; errEl.style.display = 'block'; };
-  if (pw.length < 6) { fail('Lösenordet ska ha minst 6 tecken.'); return; }
+  if (pw.length < 12) { fail('Lösenordet ska ha minst 12 tecken.'); return; }
   btn.disabled = true;
   try {
     const {error} = await supabaseClient.auth.updateUser({password: pw});
@@ -2592,6 +2602,10 @@ function plainWords(text, say) {
     .replace(/\b([A-ZÅÄÖ]?[a-zåäö]+)((?:_[A-Za-zÅÄÖåäö]+)+)\b/g, (m, a, b) => a + b.replace(/_/g, ' '))
     // Brackets the template puts around a number: "[5 160 ton CO2e/år]".
     .replace(/\[(\d[^\[\]\n]*)\](?!\()/g, '$1')
+    // "CoVe QA-granskningen": the word after the hyphen is part of the name, and
+    // left behind it read "kvalitetsgranskningen-granskningen" (2026-12-24).
+    .replace(/\bCoVe(?:[- ]QA)?[- ]([Gg]ranskning[a-zåäö]*)/g, say((m, w) => 'kvalitets' + w.toLowerCase()))
+    .replace(/\bCoVe(?:[- ]QA)?-([a-zåäö]+)/g, say((m, w) => 'kvalitetsgransknings' + w))
     .replace(/\bCoVe[- ]QA\b|\bCoVe\b/g, say('kvalitetsgranskningen'))
     .replace(/\bBaslinje & BAU\b/g, 'Baslinje')
     .replace(/\btailpipe-EF\b/g, say('utsläppsfaktorn för avgaserna'))
@@ -3322,6 +3336,21 @@ function shortValue(text, max) {
   return t.length > (max || 60) ? t.slice(0, (max || 60) - 1).trimEnd() + '…' : t;
 }
 
+// Whether the middle of three written values lies outside the other two.
+// "12 %", "45 000 km (schablon)" and "2,0e7" are read; values written with
+// different words after the number ("1,2 miljoner", "900 000") are not
+// compared, so they answer false.
+function middleOutside(min, med, max) {
+  const read = [min, med, max].map(v => {
+    const t = (v || '').replace(/\*\*/g, '').replace(/^\s*\[/, '').split(/\s+\(|;|\.\s/)[0].trim().replace(/[.,:\]]+$/, '');
+    const m = t.match(/^([-−+]?\d[\d\s]*(?:[.,]\d+)?(?:e[-+]?\d+)?)(.*)$/);
+    return m && {n: parseFloat(m[1].replace(/\s/g, '').replace('−', '-').replace(',', '.')), rest: m[2].trim()};
+  });
+  if (read.some(r => !r || r.rest !== read[0].rest)) return false;
+  const [a, b, c] = read.map(r => r.n);
+  return b < Math.min(a, c) || b > Math.max(a, c);
+}
+
 function emapKeyPoints(view) {
   const drivers = view.profiles.flatMap(p => p.drivers);
   const points = [];
@@ -3445,8 +3474,12 @@ function evidenceKeyPoints(drivers) {
       && nums.every(x => x != null && Math.abs(x) <= 1);
     const val = (v) => share ? (bare(v) * 100).toLocaleString('sv-SE', {maximumFractionDigits: 1}) + ' %' : shortValue(v, 20);
     const unitText = shortValue(p.enhet, 40);
-    const unit = share || !unitText ? '' : /%|procent/i.test(unitText) ? ' %' : unitText.length > 18 ? '' : ' ' + unitText;
-    const span = p.min && p.max ? ' (spann ' + val(p.min) + ' till ' + val(p.max) + ')' : '';
+    const unit = share || !unitText || /%/.test(val(p.med)) ? '' : /%|procent/i.test(unitText) ? ' %' : unitText.length > 18 ? '' : ' ' + unitText;
+    // Troligt outside the other two is no range: say which value is which.
+    const outside = middleOutside(p.min, p.med, p.max);
+    const span = !(p.min && p.max) ? '' : outside
+      ? ' (försiktigt ' + val(p.min) + ', optimistiskt ' + val(p.max) + ')'
+      : ' (spann ' + val(p.min) + ' till ' + val(p.max) + ')';
     const low = weak.some(w => w.p === p);
     points.push({warn: low, text: capitalized(wordsUpTo(paramTitle(p).replace(/\*\*/g, ''), 90)) + ': troligt ' + val(p.med) +
       unit + span + (low ? '. Svagt underlag.' : '.')});
@@ -3466,20 +3499,27 @@ function kalkylKeyPoints(headline, span, warnings) {
   // A negative number is an increase. "Minskar med -50 ton" said the opposite
   // of the calculation (2026-10-13, the tjänstebilar package).
   const change = (x) => (x < 0 ? 'en ökning på ' : 'en minskning på ') + fmt(Math.abs(x)) + ' ton';
+  // The same range as the card's (rangeText): the lowest to the highest of the
+  // three when the middle one is outside the other two.
+  let lo = span && span.net_lo, hi = span && span.net_hi, label = 'Med försiktiga och optimistiska antaganden: ';
+  if (lo != null && hi != null && (mid < Math.min(lo, hi) || mid > Math.max(lo, hi))) {
+    [lo, hi] = [Math.min(lo, hi, mid), Math.max(lo, hi, mid)];
+    label = 'Lägst och högst av de tre scenarierna: ';
+  }
   if (headline.year) {
     points.push('Troligt resultat: utsläppen ' + (mid < 0 ? 'ökar med ' + fmt(-mid) : 'minskar med ' + fmt(mid)) +
       ' ton CO₂e år ' + headline.year + '.');
-    if (span && span.net_lo != null && span.net_hi != null) {
-      points.push('Med försiktiga och optimistiska antaganden: ' + (span.net_lo < 0 || span.net_hi < 0
-        ? 'från ' + change(span.net_lo) + ' till ' + change(span.net_hi)
-        : fmt(span.net_lo) + ' till ' + fmt(span.net_hi) + ' ton') + ' samma år.');
+    if (lo != null && hi != null) {
+      points.push(label + (lo < 0 || hi < 0
+        ? 'från ' + change(lo) + ' till ' + change(hi)
+        : fmt(lo) + ' till ' + fmt(hi) + ' ton') + ' samma år.');
     }
     if (span && span.avg_net != null && w) points.push('I snitt per år ' + w[0] + '–' + w[1] + ': ' +
       (span.avg_net < 0 ? change(span.avg_net) : fmt(span.avg_net) + ' ton') + ' CO₂e.');
   } else {
     points.push('Troligt resultat: ' + fmt(mid) + ' ton CO₂e per år' + (w ? ' i snitt ' + w[0] + '–' + w[1] : '') + '.');
-    if (span && span.net_lo != null && span.net_hi != null) {
-      points.push('Med försiktiga och optimistiska antaganden: ' + fmt(span.net_lo) + ' till ' + fmt(span.net_hi) + ' ton per år.');
+    if (lo != null && hi != null) {
+      points.push(label + fmt(lo) + ' till ' + fmt(hi) + ' ton per år.');
     }
   }
   if (span && span.cum_net != null) points.push('Sammanlagt till ' + (span.target_year || 'målåret') + ': ' +
@@ -3601,15 +3641,23 @@ async function recalcWithQa() {
   if (feed && feed.style.display === 'none') toggleTrail();
   addSystem('Räknar om kalkylen med anmärkningarna. Antagandena är desamma som du godkände.');
   state.history = state.history.slice(0, state.calcMark).concat([{role: 'user', content: recalcTurn(reasons)}]);
+  // A correction of its own in the report; what it changed is known when the
+  // calculation is in, just before the report is written (reportCorrections).
+  const correctionsWas = state.corrections;
+  const entry = {step: 'kalkyl', text: reasons.map(r => '- ' + r).join('\n'), reply: '', changes: [], outcome: 'ny version'};
+  state.corrections = correctionsWas.concat([entry]);
+  state.pendingRecalc = {entry, was};
   const token = runToken;
   const ok = await runStages(['kalkyl', 'qa', 'rapport']);
   if (token !== runToken) return;
+  state.pendingRecalc = null;
   state.running = false;
   setInputEnabled(true);
   if (!ok) {
     // The calculation on screen and in the report is the one from before.
     Object.assign(state, {history: before.history, headline: before.headline, kallmarkeringMd: before.kallmarkeringMd,
-                          lastKalkyl: before.lastKalkyl, qaVerdict: before.qaVerdict, reportMarkdown: before.reportMarkdown});
+                          lastKalkyl: before.lastKalkyl, qaVerdict: before.qaVerdict, reportMarkdown: before.reportMarkdown,
+                          corrections: correctionsWas});
     panelStepPutBack('kalkyl', before.kalkyl);
     panelStepPutBack('qa', before.qa);
     const k = before.lastKalkyl;
@@ -3627,6 +3675,20 @@ async function recalcWithQa() {
   if (!state.headline) document.getElementById('heroCard').style.display = 'none';
   addSystem(recalcOutcome(was, state.headline));
   offerRecalc();
+}
+// The corrections as the report step gets them. A recalculation still
+// waiting for its result gets it here: the calculation is in by now.
+function reportCorrections() {
+  const p = state.pendingRecalc;
+  if (p) {
+    const a = headlineValue(p.was), b = headlineValue(state.headline);
+    const unit = state.headline && state.headline.year ? ' ton CO₂e år ' + state.headline.year : ' ton CO₂e per år';
+    p.entry.changes = [b == null ? 'Resultatet: programmet kunde inte räkna om kalkylen, så rapportens siffror är språkmodellens egna.'
+      : a == null ? 'Resultatet: ' + fmt(b) + unit
+      : fmt(a) === fmt(b) ? 'Resultatet blev detsamma: ' + fmt(b) + unit
+      : 'Resultatet: ' + fmt(a) + ' → ' + fmt(b) + unit];
+  }
+  return state.corrections;
 }
 function headlineValue(h) {
   if (!h) return null;
@@ -3879,8 +3941,9 @@ function drawHeroChart(span, animate) {
   // put 412 under a headline of 413. The mean only places the dashed line.
   const shownAvg = typeof span.headlineValue === 'number' ? span.headlineValue : Math.round(avg * 10) / 10;
   parts.push('<line class="chart-zero" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + r1(Y(0)) + '" y2="' + r1(Y(0)) + '"/>');
-  const upper = years.map((_, i) => r1(X(i)) + ',' + r1(Y(Math.max(s.min[i], s.max[i]))));
-  const lower = years.map((_, i) => r1(X(i)) + ',' + r1(Y(Math.min(s.min[i], s.max[i])))).reverse();
+  // The band is the lowest to the highest of the three, so the line is never outside it.
+  const upper = years.map((_, i) => r1(X(i)) + ',' + r1(Y(Math.max(s.min[i], s.med[i], s.max[i]))));
+  const lower = years.map((_, i) => r1(X(i)) + ',' + r1(Y(Math.min(s.min[i], s.med[i], s.max[i])))).reverse();
   parts.push('<polygon class="chart-band" points="' + upper.concat(lower).join(' ') + '"/>');
   // The average on top of the band, named where it starts.
   if (avg != null) {
@@ -3931,7 +3994,7 @@ function drawHeroChart(span, animate) {
     if (avg != null) sentences.push('Rubriksiffran är medel för ' + yearSpan(win[0], win[1]) + (span.followup ? '' : ' (grått fält)') + ': <b>' + fmt(shownAvg) + '</b>' + unit + '.');
     if (ti >= 0) sentences.push('År ' + ty + ' ger åtgärden <b>' + fmt(tyValue) + '</b>' + unit + '.');
   }
-  sentences.push('Det ljusa bandet går från lågt till högt scenario.');
+  sentences.push('Det ljusa bandet går från det lägsta till det högsta scenariot.');
   const caption = sentences.join(' ');
   document.getElementById('heroChartCaption').innerHTML = caption;
   const label = caption.replace(/<[^>]+>/g, '');
@@ -3956,24 +4019,30 @@ window.addEventListener('resize', () => {
 // The numbers under the headline, each with its range: the headline year's
 // low to high, the average per year and the total to the target year. A saved
 // analysis from before the ranges were sent shows what it has.
-function rangeText(lo, hi) {
+// The middle scenario is in the range too: it can be the lowest or the highest
+// of the three, and a number outside its own range contradicts itself.
+function rangeText(lo, hi, mid) {
   if (lo == null || hi == null) return '';
-  const a = Math.min(lo, hi), b = Math.max(lo, hi);
+  const all = mid == null ? [lo, hi] : [lo, hi, mid];
+  const a = Math.min(...all), b = Math.max(...all);
   return a < 0 ? fmt(a) + ' till ' + fmt(b) : fmt(a) + '–' + fmt(b);
 }
+function headlineNumber(h) { return h.net != null ? h.net : (h.cons != null ? h.cons : h.terr); }
 function heroFigures(headline, span, lo, hi, win) {
   const fig = (label, value, unit, note) => '<div class="fig"><div class="fig-label">' + label + '</div>' +
     '<div class="fig-value">' + value + ' <small>' + unit + '</small></div>' +
     (note ? '<div class="fig-note">' + note + '</div>' : '') + '</div>';
   const out = [];
-  out.push(fig(headline.year ? 'Spann ' + headline.year : 'Spann', rangeText(lo, hi), 'ton CO₂e/år',
-               'försiktigt till optimistiskt'));
+  const mid = headlineNumber(headline);
+  const between = mid == null || (Math.min(lo, hi) <= mid && mid <= Math.max(lo, hi));
+  out.push(fig(headline.year ? 'Spann ' + headline.year : 'Spann', rangeText(lo, hi, mid), 'ton CO₂e/år',
+               between ? 'försiktigt till optimistiskt' : 'lägst till högst av tre scenarier'));
   if (headline.year && span.avg_net != null && win.length === 2) {
-    const r = rangeText(span.avg_lo, span.avg_hi);
+    const r = rangeText(span.avg_lo, span.avg_hi, span.avg_net);
     out.push(fig('Snitt per år ' + yearSpan(win[0], win[1]), fmt(span.avg_net), 'ton CO₂e/år', r ? 'spann ' + r : ''));
   }
   if (span.cum_net != null) {
-    const r = rangeText(span.cum_lo, span.cum_hi);
+    const r = rangeText(span.cum_lo, span.cum_hi, span.cum_net);
     out.push(fig('Sammanlagt till ' + (span.target_year || 'målåret'), fmt(span.cum_net), 'ton CO₂e', r ? 'spann ' + r : ''));
   }
   return out.length > 1 ? out.join('') : '';
@@ -3996,7 +4065,7 @@ function renderKalkylHero(headline, span, warnings) {
   const el = document.getElementById('heroScenario');
   if (span && span.net_lo != null && span.net_hi != null) {
     const lo = span.net_lo, hi = span.net_hi;
-    const mid = headline.net != null ? headline.net : (headline.cons != null ? headline.cons : headline.terr);
+    const mid = headlineNumber(headline);
     document.getElementById('scenLo').innerHTML = 'Låg <b>' + fmt(lo) + '</b>';
     document.getElementById('scenHi').innerHTML = 'Hög <b>' + fmt(hi) + '</b>';
     let pct = 50;
@@ -4370,10 +4439,14 @@ async function sendMessage() {
           const said = [reply, changed].filter(Boolean).join('\n\n');
           if (said) addVoice(said, gate.step);
           addSystem(STEP_LABELS[gate.step] + ' uppdaterad i panelen. Granska och godkänn, eller skriv mer feedback.');
+          // Last, once the new version is on screen and said: a correction the
+          // report lists is one the user saw applied.
+          state.corrections.push({step: gate.step, text, reply, changes: data.change || [], outcome: 'ny version'});
         } else {
           // A reply and no version: the one on screen still stands.
           if (reply) addVoice(reply, gate.step);
           kept = !!reply && panelStepPutBack(gate.step, previous);
+          if (kept) state.corrections.push({step: gate.step, text, reply, changes: [], outcome: 'oförändrad'});
           if (!kept) restored = panelStepRestore(gate.step, previous, 'Steget svarade utan en ny version.');
         }
       }
@@ -4406,7 +4479,20 @@ async function sendMessage() {
   // gates do: the text stays in the chat, and sending it again must not put
   // it in twice.
   const wasAtGate = state.phase === 'profile';
+  // A comment at the profile gate is a correction. Intake may answer it with
+  // a question; the answer then belongs to the same correction, which is
+  // counted when the new profile is in. `before` is the profile the comment
+  // is about, for the server's comparison: a question can stand between them.
+  const pendingWas = state.pendingIntake;
+  if (wasAtGate) {
+    const profile = state.history[state.history.length - 2];
+    state.pendingIntake = {text, replies: [], before: profile && profile.role === 'assistant' ? profile.content : null};
+  } else if (pendingWas) {
+    state.pendingIntake = Object.assign({}, pendingWas, {text: pendingWas.text + '\n\nSvar på verktygets fråga: ' + text});
+  }
+  const pending = state.pendingIntake;
   const intakeFailed = () => {
+    state.pendingIntake = pendingWas;
     if (state.history[state.history.length - 1] === feedback) state.history.pop();
     if (wasAtGate) showApprove(true);
     // The very first message failed: give the text back to send again, and
@@ -4419,7 +4505,9 @@ async function sendMessage() {
   showApprove(false);
   addSpinner('Intake-agenten analyserar...');
   try {
-    const resp = await authFetch('/api/intake', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({history: state.history, mode: state.mode})});
+    const body = {history: state.history, mode: state.mode};
+    if (pending) Object.assign(body, {feedback: true, before: pending.before});
+    const resp = await authFetch('/api/intake', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
     const data = await resp.jsonSafe();
     if (token !== runToken) return;  // "Ny analys" happened while we waited
     removeSpinner();
@@ -4439,11 +4527,17 @@ async function sendMessage() {
         // full answer rather than pointing at a card that never rendered.
         addVoice(data.message, 'intake');
       }
+      if (pending) {
+        const reply = pending.replies.concat([(data.preamble || '').trim()]).filter(Boolean).join('\n\n');
+        state.corrections.push({step: 'intake', text: pending.text, reply, changes: data.change || [], outcome: 'ny version'});
+        state.pendingIntake = null;
+      }
       openGate('profile', isUpdate
         ? 'Profilen uppdaterad i panelen till höger. Godkänn, eller skriv mer feedback.'
         : GATES.profile.ready);
     } else {
       addVoice(data.message, 'intake');
+      if (pending) state.pendingIntake = Object.assign({}, pending, {replies: pending.replies.concat([data.message])});
       if (wasAtGate) state.phase = 'intake';
     }
   } catch(e) {
@@ -4507,7 +4601,8 @@ async function runStages(stages) {
     // no panel section (it becomes the report at the top), so it keeps a chat spinner.
     if (inPanel) panelStepStart(step); else addSpinner(STEP_LABELS[step] + '...');
     try {
-      const {ok, data} = await postStep(step, state.history);
+      const extra = step === 'rapport' ? {corrections: reportCorrections()} : undefined;
+      const {ok, data} = await postStep(step, state.history, extra);
       if (token !== runToken) return false;
       if (!inPanel) removeSpinner();
       if (!ok) { if (inPanel) panelStepError(step, data.error); addSystem('Fel i ' + STEP_LABELS[step] + ': ' + (data.error||'okänt'), true); return false; }
@@ -4517,7 +4612,8 @@ async function runStages(stages) {
       if (step === 'rapport') {
         // The source section is computed, not written by the model, so it is
         // appended here and travels with the report into display, save and download.
-        const report = withKallmarkering(data.output, state.kallmarkeringMd);
+        // So is the user's corrections, which comes last (caia/korrigeringar.py).
+        const report = withKallmarkering(withKallmarkering(data.output, state.kallmarkeringMd), data.korrigeringar_md);
         state.reportMarkdown = report; addSystem('Slutrapport klar'); await finishReport(report);
       }
       else {
@@ -4784,6 +4880,7 @@ const REPORT_PARTS = [
   ['kallor', /^Källor och underlag$/i],
   ['bilaga', /^Teknisk bilaga: Beräkningssteg$/i],
   ['ursprung', /^Talens ursprung$/i],
+  ['korrigeringar', /^Användarens korrigeringar$/i],
 ];
 // With fewer parts than this the text is not the report the prompt asks for,
 // and it is shown whole, as it was before the parts.
@@ -4970,6 +5067,12 @@ function partTeaser(part, lifted) {
       // The section that says the check could not be made (kallmarkering.SAKNAS, KONTROLL_FEL).
       const said = firstSentence(b, 140);
       return said ? {text: said, warn: true} : {text: 'Varifrån talen i kalkylen kommer.'};
+    }
+    // Written by the program (caia/korrigeringar.py): one "### N." per correction.
+    case 'korrigeringar': {
+      const n = (b.match(/^### \d+\./gm) || []).length;
+      return {text: n ? countOf(n, 'korrigering', 'korrigeringar') + ' som användaren skrev vid grindarna, och vad de ändrade.'
+                      : 'Inga korrigeringar: användaren godkände varje steg.'};
     }
   }
   return {text: ''};
@@ -5472,6 +5575,7 @@ function startNewAnalysis() {
 function resetAll() {
   runToken++;
   state = { phase:'idle', history:[], reportMarkdown:null, running:false, profiles:null, headline:null, kallmarkeringMd:null, mode: state.mode,
+            corrections: [], pendingIntake: null, pendingRecalc: null,
             calcMark: null, lastKalkyl: null, qaVerdict: null };
   document.getElementById('btnApprove').textContent = GATES.profile.button;
   document.getElementById('chatMessages').innerHTML = '<div class="msg-system"></div>';
@@ -5583,8 +5687,17 @@ def api_intake():
     history, mode = _history(data), _mode(data)
     if not history:
         raise RequestError('Ingen historik')
+    before = _before(data)
     try:
-        return jsonify(run_intake(history, mode=mode))
+        result = run_intake(history, mode=mode)
+        # A comment at the profile gate: what changed in the profile, for the
+        # report's section on the user's corrections (caia.korrigeringar).
+        # The page sends the profile it is about, since a follow-up question
+        # from intake can stand between the two.
+        if _feedback(data) and result.get('status') == 'complete':
+            result['change'] = _change('intake', before or previous_version(history),
+                                            result.get('message'))
+        return jsonify(result)
     except Exception as e:
         return _step_error(e)
 
@@ -5594,13 +5707,43 @@ def _feedback(data) -> bool:
     return isinstance(data, dict) and data.get('feedback') is True
 
 
-def _gate_answer(output: str, feedback: bool, history: list[dict]) -> dict:
+def _change(step: str, before: str | None, after: str | None) -> list[str]:
+    """Which values a re-run changed (caia.korrigeringar). Accounting only:
+    a comparison that fails must never turn a paid model call into an
+    error, so it gives no lines instead."""
+    try:
+        return change_lines(step, before, after)
+    except Exception:
+        app.logger.exception('korrigeringar: could not compare the versions of %s', step)
+        return []
+
+
+# The profile a comment at the profile gate is about, sent by the page. It
+# is only compared with the new profile, never sent to a model, and is at
+# most one turn of the history.
+def _before(data) -> str | None:
+    value = data.get('before') if isinstance(data, dict) else None
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > MAX_TURN_CHARS:
+        raise RequestError(f'before ska vara text (högst {MAX_TURN_CHARS} tecken).')
+    return value
+
+
+def _gate_answer(step: str, output: str, feedback: bool, history: list[dict]) -> dict:
     """A step's response. On a gate re-run the reply to the comment goes to
-    the chat and only the version to the panel and history (caia.feedback)."""
+    the chat and only the version to the panel and history (caia.feedback),
+    and `change` says which values the new version changed, for the report's
+    section on the user's corrections (caia.korrigeringar)."""
     if not feedback:
         return {'output': output}
-    reply, version = split_reply(output, previous_version(history))
-    return {'output': version, 'reply': reply}
+    previous = previous_version(history)
+    reply, version = split_reply(output, previous)
+    answer = {'output': version, 'reply': reply}
+    # No version: the one on screen stands, and nothing changed.
+    if version:
+        answer['change'] = _change(step, previous, version)
+    return answer
 
 
 @app.route('/api/emap', methods=['POST'])
@@ -5611,7 +5754,7 @@ def api_emap():
     history, mode, feedback = _history(data), _mode(data), _feedback(data)
     try:
         output = run_emap(frame_history(history) if feedback else history, mode=mode)
-        return jsonify(_gate_answer(output, feedback, history))
+        return jsonify(_gate_answer('emap', output, feedback, history))
     except Exception as e:
         return _step_error(e)
 
@@ -5625,7 +5768,7 @@ def api_baslinje():
     try:
         output = run_baslinje_bau(frame_history(history) if feedback else history,
                                   data_context=get_data_context(), mode=mode)
-        return jsonify(_gate_answer(output, feedback, history))
+        return jsonify(_gate_answer('baslinje', output, feedback, history))
     except Exception as e:
         return _step_error(e)
 
@@ -5640,9 +5783,18 @@ def api_evidens():
         output = run_evidens(history, data_context=get_data_context(), mode=mode)
         # Parsed for the panel; `output` stays the source of truth for the
         # downstream agents and for the raw fallback when nothing parses.
-        return jsonify({'output': output, 'evidence': parse_evidence(output)})
+        return jsonify(_evidens_change({'output': output, 'evidence': parse_evidence(output)},
+                                       data, history))
     except Exception as e:
         return _step_error(e)
+
+
+def _evidens_change(answer: dict, data, history: list[dict]) -> dict:
+    """On a re-run from the assumptions gate, which values the new version
+    changed (caia.korrigeringar). Evidens has no reply of its own."""
+    if _feedback(data):
+        answer['change'] = _change('evidens', previous_version(history), answer['output'])
+    return answer
 
 
 # Evidens split into plan -> parts -> merge (agents/evidens_split.py). The
@@ -5751,8 +5903,8 @@ def api_evidens_merge():
                                                mode=mode)
         # skipped: corrections whose field is not in the block. They stand at
         # the end of the output too, so steps 6 and 7 see them.
-        return jsonify({'output': output, 'evidence': parse_evidence(output),
-                        'corrected': corrected, 'skipped': skipped})
+        return jsonify(_evidens_change({'output': output, 'evidence': parse_evidence(output),
+                                        'corrected': corrected, 'skipped': skipped}, data, history))
     except RequestError:
         raise
     except EvidensSplitError as e:
@@ -5938,6 +6090,12 @@ def api_qa():
 def api_rapport():
     data = request.get_json(silent=True)
     history, mode = _history(data), _mode(data)
+    # Checked before the model call, so a list the report cannot carry costs
+    # nothing.
+    try:
+        korrigeringar = render_korrigeringar(data.get('corrections')) if 'corrections' in data else None
+    except CorrectionError as e:
+        raise RequestError(str(e)) from e
     try:
         # The calculation appendix is the engine's, copied from the kalkyl
         # step. The model is told not to write one; if it does anyway, its
@@ -5945,7 +6103,13 @@ def api_rapport():
         output, cut = with_engine_appendix(run_rapport(history, mode=mode), history)
         if cut:
             app.logger.warning("rapport: removed a calculation appendix the model wrote itself")
-        return jsonify({'output': output})
+        answer = {'output': output}
+        # The user's corrections at the gates, written by the program and
+        # appended last by the page (caia.korrigeringar). Only when the page
+        # sends the list: an offline run has no user and no such section.
+        if 'corrections' in data:
+            answer['korrigeringar_md'] = korrigeringar
+        return jsonify(answer)
     except Exception as e:
         return _step_error(e)
 

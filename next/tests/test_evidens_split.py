@@ -690,7 +690,7 @@ def _post_step_js() -> str:
     return js[start:end]
 
 
-def _run_client(responder: str, step: str = 'evidens') -> dict:
+def _run_client(responder: str, step: str = 'evidens', extra: str = 'undefined') -> dict:
     """Run the page's postStep in node against a scripted server. The pauses
     between retries are cut to nothing so a test does not wait them out."""
     page_js = _post_step_js().replace('setTimeout(resolve, ms)', 'setTimeout(resolve, 0)')
@@ -700,18 +700,20 @@ let runToken = 0;
 const state = {{mode: 'uppfoljning'}};
 const calls = [];
 const modes = [];
+const feedbacks = [];
 function panelSection() {{ return null; }}
 const respond = {responder};
 async function authFetch(url, opts) {{
   const body = JSON.parse(opts.body);
   modes.push(body.mode);
   calls.push([url, body.driver === undefined ? null : body.driver, body.parts ? body.parts.map(p => p.number) : null]);
+  feedbacks.push([url, body.feedback === undefined ? null : body.feedback]);
   const r = await respond(url, body);
   return {{ok: r.status === 200, status: r.status, jsonSafe: async () => r.body}};
 }}
 {page_js}
-postStep({step!r}, [{{role: 'user', content: 'x'}}]).then(res => {{
-  console.log(JSON.stringify({{res, calls, modes}}));
+postStep({step!r}, [{{role: 'user', content: 'x'}}], {extra}).then(res => {{
+  console.log(JSON.stringify({{res, calls, modes, feedbacks}}));
 }});
 """
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
@@ -925,3 +927,24 @@ def test_the_evidens_prompt_asks_for_the_attribute_before_the_chain():
     assert 'indirekt eller möjliggörande' in block and 'utelämnar du dem' in block
     # The merge may name them as driver-level fields.
     assert 'Attribut, Uppfattning, Osäkraste_led' in ' '.join(S.merge_instruction(parts()).split())
+
+
+# A re-run from the assumptions gate: the merge (and the single-call fallback)
+# get the flag, so the server says which values changed for the report's
+# section on the user's corrections (caia/korrigeringar.py). The plan and the
+# parts do not: they read the comment from the history as before.
+@pytest.mark.node
+def test_a_rerun_from_the_gate_tells_the_merge_it_answers_a_comment():
+    out = _run_client(RESPONDER.replace('FAIL', 'null'), extra='{feedback: true}')
+    assert out['res']['ok'] is True
+    flags = dict((url, f) for url, f in out['feedbacks'])
+    assert flags == {'/api/evidens/plan': None, '/api/evidens/part': None, '/api/evidens/merge': True}
+
+
+@pytest.mark.node
+def test_a_rerun_without_drivers_tells_the_single_call_it_answers_a_comment():
+    responder = RESPONDER.replace('FAIL', 'null').replace(
+        "body: {drivers: [{number: 1, name: 'a'}, {number: 2, name: 'b'}, {number: 3, name: 'c'}]}",
+        "body: {drivers: []}")
+    out = _run_client(responder, extra='{feedback: true}')
+    assert out['feedbacks'] == [['/api/evidens/plan', None], ['/api/evidens', True]]

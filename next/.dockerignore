@@ -1,0 +1,14 @@
+# Only what the image needs (deploy/server/Dockerfile). Everything is left out
+# unless it is named here, so a new file never ends up in an image by accident.
+*
+!requirements.txt
+!requirements-server.txt
+!src
+!tools
+!deploy
+**/__pycache__
+**/*.pyc
+# Profiles are mounted from outside. Karlstad's own also holds data files that
+# may not be spread under the EUPL (docs/DATAFORMAT.md).
+src/caia/kommuner/*
+!src/caia/kommuner/exempel

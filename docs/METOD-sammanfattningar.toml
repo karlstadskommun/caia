@@ -29,7 +29,7 @@ Inget är uppmätt av CAIA: allt är beräknat ur antaganden, om inte analysen s
 
 [[avsnitt]]
 rubrik = "De sju stegen"
-hash = "ecec7eff7c8c"
+hash = "beacf554c7e3"
 sammanfattning = """
 Språkmodellen läser, bedömer och skriver. Koden räknar, kontrollerar och skriver ut räkningen. Sidan stannar efter steg 1 till 4 så att användaren kan godkänna eller rätta, och steg 5 till 7 körs i en följd. Hela tabellen över vem som gör vad står här.
 """
@@ -99,7 +99,7 @@ Tjänsteresor med bil, med påhittade tal: 1 000 000 km, 0,15 kg CO2e per km som
 
 [[avsnitt]]
 rubrik = "Vad åtgärden ändrar i verksamheten"
-hash = "9bfcff557a43"
+hash = "47e16a227272"
 sammanfattning = """
 Bredvid tonnen skriver kalkylen en mening per drivare med förändringen i verksamhetens egen enhet (kilometer, liter, kvadratmeter), för målåret och som snitt per år, med samma attribution som tonnen. När åtgärden ändrar emissionsfaktorn går det inte att räkna ut hur mycket som byter, så kalkylen anger i stället en jämförelse: hur mycket som minst skulle gå helt utan utsläpp.
 """
@@ -127,9 +127,9 @@ Jämför enheten på aktivitet och emissionsfaktor när de är vikt eller energi
 
 [[avsnitt]]
 rubrik = 'Talens ursprung och "Kontrollera först"'
-hash = "4577afa3133e"
+hash = "d381cc673b1f"
 sammanfattning = """
-Varje rapport slutar med en tabell över var varje indatatal kommer ifrån, och koden kontrollerar påståendet. Kontrollen är smal: bara medelvärdet, utan tecken, och inget värde jämförs mot datafiler eller externa källor. Det som inte håller hamnar under Kontrollera först.
+Varje rapport har efter bilagan en tabell över var varje indatatal kommer ifrån, och koden kontrollerar påståendet. Kontrollen är smal: bara medelvärdet, utan tecken, och inget värde jämförs mot datafiler eller externa källor. Det som inte håller hamnar under Kontrollera först.
 """
 
 [[avsnitt]]
@@ -137,6 +137,13 @@ rubrik = "Jämförelsen med det som godkändes"
 hash = "c7ede1844a7d"
 sammanfattning = """
 Talen som språkmodellen läser ut i steg 5 jämförs med baslinjen och antagandena som användaren godkände i steg 3 och 4. Bara tal som tydligt motsäger något godkänt markeras. I mätningarna fångades ungefär två av tre inlagda fel i baslinjen och hälften i effekterna, men nästan inga små ändringar (7 av 73 vid gånger 1,5) och inga där alla tre scenarier ändrats lika. Ett omarkerat tal är inte därmed det godkända.
+"""
+
+[[avsnitt]]
+rubrik = "Användarens korrigeringar"
+hash = "3fea8806ea32"
+sammanfattning = """
+Sedan 1.2 slutar en rapport från webbsidan med vad användaren rättade vid stoppen: texten ordagrant, CAIA:s svar och vilka tal eller val som ändrades. Programmet skriver avsnittet. Det är redovisning, så att metodfel syns när många rapporter läses tillsammans; ingenting ändras automatiskt.
 """
 
 [[avsnitt]]
@@ -179,7 +186,7 @@ Den största svagheten: två körningar av samma åtgärd ger olika tal, och tj�
 # avsnittet under avstämning i METOD.md visas markeringen.
 [flode]
 kallor = ["De sju stegen"]
-hash = "ecec7eff7c8c"
+hash = "beacf554c7e3"
 ingress = """
 Sju steg. Språkmodellen läser, bedömer och skriver; koden räknar, kontrollerar och skriver ut räkningen. Samma indata ger samma räkning varje gång, men antagandena är modellens.
 """
@@ -225,7 +232,7 @@ modell = "Granskar källor, enheter, storleksordning, BAU och dubbelräkning. Ä
 [[flode.steg]]
 namn = "Rapport"
 modell = "Skriver besluts­underlaget, och i potentialrapporten Följ upp med: indikatorer per bärande drivare."
-kod = "Lägger kalkylens avsnitt om vad åtgärden ändrar och den tekniska bilagan på sina platser, oförändrade."
+kod = "Lägger kalkylens avsnitt om vad åtgärden ändrar och den tekniska bilagan på sina platser, oförändrade. Sidan lägger sist till Talens ursprung och användarens korrigeringar."
 
 # Räknekedjan under flödet. avsnitt = rubriken som ledet länkar till.
 [kedja]

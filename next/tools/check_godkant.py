@@ -47,7 +47,11 @@ def _num(s: str) -> float:
 
 
 def _band(s: str):
-    """'-92 % (-75 till -100)' or '0 %' -> (min, med, max) as shares."""
+    """'-92 % (-75 till -100)', '6,4 / 12 / 11 % (min / medel / max)' (medel
+    outside the other two) or '0 %' -> (min, med, max) as shares."""
+    m = re.match(rf"^({NUM}) / ({NUM}) / ({NUM}) % \(min / medel / max\)", s.strip())
+    if m:
+        return tuple(_num(g) / 100 for g in m.groups())
     m = re.match(rf"^({NUM}) %(?: \(({NUM}) till ({NUM})\))?", s.strip())
     if not m:
         return None

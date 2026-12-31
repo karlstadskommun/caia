@@ -157,6 +157,15 @@ def test_no_sonnet_4_6_anywhere():
     assert not any('sonnet-4' in m for m in models | {api_client.DEFAULT_MODEL})
 
 
+def test_no_configured_model_requires_retention():
+    """The security review promises that the provider stores nothing. A Covered
+    Model is stored for 30 days, so none may serve a step, and neither may a
+    "~...-latest" alias, which can move to one without a change here."""
+    models = {m for m, _ in api_client.AGENT_MODELS.values()} | {api_client.DEFAULT_MODEL}
+    assert not {m.split(':')[0] for m in models} & api_client.COVERED_MODELS
+    assert not any(m.startswith('~') for m in models)
+
+
 def test_every_configured_model_can_actually_do_adaptive():
     """A model outside ADAPTIVE_MODELS degrades to no thinking *silently* — the
     step keeps working and just stops reasoning, with nothing in the logs."""

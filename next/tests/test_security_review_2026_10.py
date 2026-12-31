@@ -1322,9 +1322,12 @@ def test_the_page_splits_a_report_where_the_server_joins_it():
     puts first in each section it writes is what the page looks for."""
     from caia import kallmarkering as K
     from caia.calc.engine import APPENDIX_HEADING, APPENDIX_STAMP
+    from caia.korrigeringar import HEADING as KORR
     js = _parts_js()
-    assert f'const PROGRAM_HEADINGS = {json.dumps([APPENDIX_HEADING, K.RUBRIK], ensure_ascii=False)};' in js \
-        or f'const PROGRAM_HEADINGS = {json.dumps([APPENDIX_HEADING, K.RUBRIK])};' in js
+    # The user's corrections (1.2) is the third section the program writes.
+    headings = [APPENDIX_HEADING, K.RUBRIK, KORR]
+    assert f'const PROGRAM_HEADINGS = {json.dumps(headings, ensure_ascii=False)};' in js \
+        or f'const PROGRAM_HEADINGS = {json.dumps(headings)};' in js
     kalkyl = f'Kalkyl\n\n{APPENDIX_HEADING}\n\n{APPENDIX_STAMP}\n\nsteg'
     for history in ([], [{'role': 'assistant', 'content': kalkyl}],
                     [{'role': 'assistant', 'content': 'Kalkyl & tidsprofil för åtgärd: x\n\negen räkning'}]):

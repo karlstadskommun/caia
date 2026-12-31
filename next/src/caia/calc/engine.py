@@ -737,8 +737,7 @@ def render_markdown(model: CalcModel, result: dict) -> str:
         f"  Medel effekt/år (Netto/Total): {_fmt(med['avg_net'])} ton CO2e/år",
         _window_note(model),
         "",
-        f"Scenariospann (Netto {ty}): {_fmt(lo['years'][ty]['net'])} – "
-        f"{_fmt(hi['years'][ty]['net'])} ton CO2e/år (min–max).",
+        _target_span(ty, *(t['years'][ty]['net'] for t in (lo, med, hi))),
         f"Scenariospann (Netto kumulativt {cum_years[0]}–{ty}): {_fmt(lo['cumulative_net'])} / "
         f"{_fmt(med['cumulative_net'])} / {_fmt(hi['cumulative_net'])} ton CO2e (min / medel / max).",
         "",
@@ -779,6 +778,14 @@ def render_markdown(model: CalcModel, result: dict) -> str:
     if warn_lines:
         lines += [""] + warn_lines
     return "\n".join(lines)
+
+
+def _target_span(year: int, lo: float, med: float, hi: float) -> str:
+    """The target year's span. Medel is named too when it is not between."""
+    head = f"Scenariospann (Netto {year}): "
+    if _medel_outside(lo, med, hi):
+        return head + f"{_fmt(lo)} / {_fmt(med)} / {_fmt(hi)} ton CO2e/år (min / medel / max)."
+    return head + f"{_fmt(lo)} – {_fmt(hi)} ton CO2e/år (min–max)."
 
 
 def _window_note(model: CalcModel) -> str:
@@ -860,6 +867,8 @@ _ACTIVITY_SHARE_NOTE = ("Talen är åtgärdens egen del av förändringen, med s
                         "tonnen räknas med.")
 _ACTIVITY_WRITE_OFF_NOTE = ("Tillverkning räknas här det år den köps. Tonnen skriver av den "
                             "jämnt över utrustningens livslängd.")
+_ACTIVITY_SPREAD_NOTE = ("Där medel står som högst eller lägst i sitt spann drar antagandena bakom "
+                         "talet åt olika håll i de tre scenarierna.")
 # A unit that is itself an emission ("kg CO2e/år", a lumped driver) has no
 # other unit to show: the change in it is the tons again.
 _CO2_UNIT = re.compile(r"co\s*(?:2|₂)", re.IGNORECASE)
@@ -930,9 +939,16 @@ def _more_less(x: float) -> str:
     return "mindre" if x < 0 else "mer"
 
 
-def _activity_text(drv: Driver, model: CalcModel, unit: str, factor: float) -> tuple[str, bool]:
-    """The sentence for one driver, and whether it states a least amount.
-    '' when the driver changes nothing in its own unit."""
+def _activity_text(drv: Driver, model: CalcModel, unit: str,
+                   factor: float) -> tuple[str, bool, bool]:
+    """The sentence for one driver, whether it states a least amount, and
+    whether medel lies outside min and max in its span.
+    '' when the driver changes nothing in its own unit.
+
+    The span is the lowest to the highest of the three scenarios, medel
+    included. A ΔA that is a product of assumptions pulling in different
+    directions need not come out in order: 6,4 / 12 / 11 % printed
+    "5,4 elbilar (spann 2,9–4,9)" (04-laddpunkter, 2026-12-24)."""
     window = avg_years(model)
     when = _span(window[0], window[-1])
     year = drv.ramp.start_year if drv.one_off else model.target_year
@@ -944,7 +960,7 @@ def _activity_text(drv: Driver, model: CalcModel, unit: str, factor: float) -> t
         mean = {k: sum(v[k] for v in ys) / len(ys) for k in ('change', 'ef', 'zero')}
     label = f"år {year}"
     parts = []
-    lower = False
+    lower = outside = False
 
     has_a = any(drv.delta_a.get(sc) != 0 for sc in SCENARIOS)
     if has_a and (abs(med['change']) > _ACTIVITY_EPS
@@ -955,10 +971,15 @@ def _activity_text(drv: Driver, model: CalcModel, unit: str, factor: float) -> t
             notes = ["engångspost"] if drv.one_off else []
             if med['bau'] > 0 and not drv.one_off:
                 notes.append(_share(c / med['bau']))
-            ends = sorted(abs(at[sc]['change']) for sc in ('min', 'max'))
+            ends = sorted(abs(at[sc]['change']) for sc in SCENARIOS)
             if (all(at[sc]['change'] * c > 0 for sc in ('min', 'max'))
-                    and _amount(ends[0]) != _amount(ends[1])):
-                notes.append(f"spann {_amount(ends[0])}–{_amount(ends[1])}")
+                    and _amount(ends[0]) != _amount(ends[-1])):
+                outside = _medel_outside(*(at[sc]['change'] for sc in SCENARIOS))
+                # Said in the row itself: the note under the list is about
+                # the rows that say it, not every row whose medel is an end.
+                where = "" if not outside else (
+                    " där medel är högst" if abs(c) == ends[-1] else " där medel är lägst")
+                notes.append(f"spann {_amount(ends[0])}–{_amount(ends[-1])}{where}")
             if notes:
                 text += f" ({', '.join(notes)})"
         else:
@@ -997,7 +1018,13 @@ def _activity_text(drv: Driver, model: CalcModel, unit: str, factor: float) -> t
             else:
                 text += f", i snitt {_share(m)} högre per år {when}"
         parts.append(text)
-    return "; ".join(parts), lower
+    return "; ".join(parts), lower, outside
+
+
+def _medel_outside(lo: float, med: float, hi: float) -> bool:
+    """Whether medel is below both min and max or above both. Min above max is
+    not that: a cost's band may run downwards with medel still between."""
+    return not min(lo, hi) - _ACTIVITY_EPS <= med <= max(lo, hi) + _ACTIVITY_EPS
 
 
 def _plain_line(text: str) -> str:
@@ -1014,7 +1041,7 @@ def activity_changes(model: CalcModel) -> dict:
     largest. A driver with no ΔA or ΔEF in any scenario is left out; one whose
     activity is counted in emissions says so."""
     rows = []
-    lower = shared = written = False
+    lower = shared = written = spread = False
     for drv in model.drivers:
         if all(drv.delta_a.get(sc) == 0 and drv.delta_ef.get(sc) == 0 for sc in SCENARIOS):
             continue
@@ -1029,14 +1056,16 @@ def activity_changes(model: CalcModel) -> dict:
             rows.append({'driver': name, 'weight': weight,
                          'text': "räknas direkt i utsläpp, så det finns ingen annan enhet att visa"})
             continue
-        text, low = _activity_text(drv, model, *unit)
+        text, low, outside = _activity_text(drv, model, *unit)
         if not text:
             continue
         rows.append({'driver': name, 'text': text, 'weight': weight})
         lower = lower or low
+        spread = spread or outside
         shared = shared or not _is_one(drv.attribution) or drv.charged_share('med') != 1.0
         written = written or drv.write_off
-    notes = (([_ACTIVITY_LOWER_NOTE] if lower else []) + ([_ACTIVITY_SHARE_NOTE] if shared else [])
+    notes = (([_ACTIVITY_SPREAD_NOTE] if spread else [])
+             + ([_ACTIVITY_LOWER_NOTE] if lower else []) + ([_ACTIVITY_SHARE_NOTE] if shared else [])
              + ([_ACTIVITY_WRITE_OFF_NOTE] if written else []))
     return {'rows': rows, 'notes': notes}
 
@@ -1511,10 +1540,14 @@ def _num(x: float) -> str:
 
 
 def _band(t) -> str:
-    """A min/med/max share as percent: '-20 % (-10 till -30)'."""
+    """A min/med/max share as percent: '-20 % (-10 till -30)', or with medel
+    outside the other two '6,4 / 12 / 11 % (min / medel / max)'.
+    tools/check_godkant.py reads both forms."""
     # _sig, not '.3g': a 15-fold change came out as '1,52e+03' (tjänstebilar,
     # reference run 2026-10-01).
     pct = lambda v: _sig(v * 100, 3)  # noqa: E731
     if t.min == t.med == t.max:
         return f"{pct(t.med)} %"
+    if _medel_outside(t.min, t.med, t.max):
+        return f"{pct(t.min)} / {pct(t.med)} / {pct(t.max)} % (min / medel / max)"
     return f"{pct(t.med)} % ({pct(t.min)} till {pct(t.max)})"

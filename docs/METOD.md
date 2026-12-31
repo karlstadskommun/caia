@@ -39,7 +39,7 @@ En analys går genom sju steg. Språkmodellen (Claude, två modeller: Opus 5.5 o
 | 4 Evidens | Bedömer hur mycket åtgärden ändrar varje drivare, som försiktigt, troligt och optimistiskt värde med källa. Sätter klimatfaktorerna. För en indirekt eller möjliggörande åtgärd skriver steget först attributet (den mätbara egenskap i kommunen som åtgärden ändrar, som avstånd till närmaste laddpunkt), vilken uppfattning det påverkar och vilket led i kedjan som är osäkrast, som i DIN SPEC 91637; texten räknas inte. Arbetar en drivare i taget och fogar sedan ihop dem, med uppgift att hitta dubbelräkning mellan drivarna. | Delar upp arbetet per drivare och kontrollerar att varje del har rätt form. |
 | 5 Kalkyl | Läser ut talen ur steg 1 till 4 och skriver dem i ett formulär. Räknar inte. | Kontrollerar formuläret, räknar alla år och scenarier, skriver tabellerna, varningarna, vad åtgärden ändrar i verksamheten, den tekniska bilagan och avsnittet *Talens ursprung*. |
 | 6 Kvalitetsgranskning | Granskar källor, enheter, storleksordning, BAU-hantering och dubbelräkning. Ger status ok eller varning. Ändrar inga tal. | |
-| 7 Rapport | Skriver beslutsunderlaget i löptext, och avslutar potentialrapporten med *Följ upp med*: en eller två indikatorer per bärande drivare i begriplig enhet, som DIN SPEC 91637 beskriver i avsnitt 5.5. | Lägger kalkylmotorns avsnitt *Vad åtgärden ändrar i verksamheten* efter *Beräknad klimatnytta* och motorns tekniska bilaga sist, båda oförändrade, och tar bort en egen version av något av dem som modellen ändå skrivit. Sidan lägger sedan till *Talens ursprung* ur steg 5, och batchverktyget (`next/tools/run_batch.py`) gör detsamma. |
+| 7 Rapport | Skriver beslutsunderlaget i löptext, och avslutar potentialrapporten med *Följ upp med*: en eller två indikatorer per bärande drivare i begriplig enhet, som DIN SPEC 91637 beskriver i avsnitt 5.5. | Lägger kalkylmotorns avsnitt *Vad åtgärden ändrar i verksamheten* efter *Beräknad klimatnytta* och motorns tekniska bilaga sist, båda oförändrade, och tar bort en egen version av något av dem som modellen ändå skrivit. Sidan lägger sedan till *Talens ursprung* ur steg 5, och batchverktyget (`next/tools/run_batch.py`) gör detsamma. Sist lägger sidan till *Användarens korrigeringar*, som batchverktyget inte har. |
 
 Det betyder att antagandena är språkmodellens bedömning, och att räkningen från antaganden till resultat är vanlig programkod som ger samma svar varje gång för samma indata. Sidan stannar efter steg 1, 2, 3 och 4 så att användaren kan godkänna eller rätta. Steg 5 till 7 körs sedan i en följd.
 
@@ -238,7 +238,7 @@ Utskriften följer några regler:
 
 - Mängderna har två värdesiffror (108 000 blir 110 000), eftersom de bygger på antaganden.
 - Mängden står i den enhet analysen skrev för aktiviteten, utan "/år" och det som står inom parentes. Har kalkylen räknat om aktiviteten mellan ton och kg (se *Enhetskontrollen*) står den ändå i analysens enhet. Står det ett tal i enheten räknas det in i mängden: 50 gånger "100 kr" står som 5 000 kr.
-- När mängden ändras står andelen av aktiviteten utan åtgärden bredvid målårets tal, och spannet mellan min och max när båda pekar åt samma håll som medel. När emissionsfaktorn ändras är procenttalet hur mycket lägre utsläppen per enhet blir, och inget spann skrivs ut.
+- När mängden ändras står andelen av aktiviteten utan åtgärden bredvid målårets tal, och spannet från det lägsta till det högsta av de tre scenarierna, när alla tre pekar åt samma håll. Oftast är det min och max. När ett antagande är en produkt av flera andra som drar åt olika håll kan medel hamna utanför min och max. Då är medel självt spannets ena ände, och raden säger det: "spann 2,9–5,4 där medel är högst". I beräkningens indata står ett sådant antagande som tre tal med namn, till exempel "6,4 / 12 / 11 % (min / medel / max)". Tonnen ändras inte av det. När emissionsfaktorn ändras är procenttalet hur mycket lägre utsläppen per enhet blir, och inget spann skrivs ut.
 - En engångspost står med sitt eget år och utan snitt.
 - En drivare vars aktivitet själv är utsläpp (kg CO2e per år) har ingen annan enhet, och meningen säger det.
 - En drivare som saknar effekt i alla tre scenarierna står inte med.
@@ -302,7 +302,7 @@ Kontrollen säger inte om ett tal som påstås vara en andel egentligen är någ
 
 ## Talens ursprung och "Kontrollera först"
 
-Varje rapport, från webbsidan och från batchverktyget, slutar med avsnittet *Talens ursprung*: en tabell med en rad per indatatal och var talet kommer ifrån. Sex tal per drivare redovisas: aktivitet och emissionsfaktor basåret, de två trenderna och de två effekterna. Attributionen redovisas också när den skiljer sig från 1 i något scenario.
+Varje rapport, från webbsidan och från batchverktyget, har efter den tekniska bilagan avsnittet *Talens ursprung* (på webbsidan följt av *Användarens korrigeringar*): en tabell med en rad per indatatal och var talet kommer ifrån. Sex tal per drivare redovisas: aktivitet och emissionsfaktor basåret, de två trenderna och de två effekterna. Attributionen redovisas också när den skiljer sig från 1 i något scenario.
 
 Språkmodellen anger ett ursprung för varje tal när den fyller i formuläret i steg 5. Koden kontrollerar sedan påståendet:
 
@@ -363,6 +363,21 @@ De 71 körningarna är till största delen de analyser som ändringarna gjordes 
 Det kontrollen inte fångar: ett bytt tecken, en ändring under en faktor 1,5, en effekt som är härledd utan att något godkänt antagande förankrar den, alla tre scenarier ändrade lika mycket, och en baslinje som den godkända texten sätter till noll eller anger per år på ena sidan och inte den andra. En effekt som är 0 i alla tre scenarier markeras bara när drivarens egna godkända antaganden anger en effekt. Klimatfaktorerna jämförs bara med drivarens eget block i evidenssteget. Sedan 1.1 jämförs de i båda lägena; till och med 1.0.1 släppte uppföljningsläget igenom en konsumtionsfaktor över 1 som lästs ut som 1. Det felet har hänt: en godkänd konsumtionsfaktor på 1,15 lästes ut som 1,0 i åtta utläsningar av åtta (2026-10-13, innan utläsningen fick en regel om det och innan faktorerna jämfördes), resultatet blev 74 ton i stället för 88, och ingenting markerades. En trend jämförs bara med om talet står någonstans i texten, så en trend på −20 procent passerar om "20" står i drivarens text. Ett tal som inte markerats är alltså inte därmed det godkända.
 
 `next/tools/check_godkant.py` kör jämförelsen mot sparade körningar och skriver ut både markerade tal och tabellen ovan.
+
+## Användarens korrigeringar
+
+En rapport från webbsidan slutar sedan 1.2 med avsnittet *Användarens korrigeringar*. Det redovisar varje gång användaren skrev i chatten vid ett stopp i stället för att godkänna, och varje omräkning med kvalitetsgranskningens anmärkningar. Avsnittet är redovisning: ingenting i det ändrar en prompt, parameterbiblioteket eller en beräkning. Syftet är att den som driver CAIA ska kunna läsa många sparade rapporter tillsammans och se var metoden behöver rättas. Rättar flera användare samma sak i samma steg pekar det på ett fel i metoden snarare än i åtgärderna.
+
+Programmet skriver avsnittet (`next/src/caia/korrigeringar.py`), inte språkmodellen. Per rättelse står:
+
+- **steget:** profilen, utsläppskällorna, baslinjen, evidensen och antagandena, eller omräkningen av kalkylen;
+- **användarens text, ordagrant.** Vid profilen räknas en följdfråga från CAIA och användarens svar till samma rättelse. Vid omräkningen står anmärkningarna som räkningen gjordes om med;
+- **vad CAIA svarade i chatten.** Vid evidensen svarar CAIA inte i chatten, och det står då att steget räknades om med kommentaren;
+- **vad som ändrades.** Koden jämför versionen före med den nya och listar de fält vars tal eller korta val ändrades, med drivare och parameter: "Drivare 1 · Parameter adoption · Antagande_med: 0,50 → 0,60". Löptext jämförs inte, eftersom en omkörning formulerar om allt: ändras bara texten står det att inga tal eller val ändrades. I profilen jämförs dessutom talen i fält som är löptext, som "talen i texten 120 → 80". En drivare som tillkommit eller försvunnit står som en rad, inte fält för fält. Vid omräkningen står hur rubriktalet ändrades. Svarade CAIA utan att ändra versionen står det att versionen behölls.
+
+En omkörning som misslyckades kommer inte med, eftersom rättelsen inte tillämpades. Avsnittet visar högst 40 rättelser och 15 ändrade värden per rättelse, och säger hur många som utelämnats. Användarens text och CAIA:s svar står som citat, så att en rad i dem aldrig kan bli en rubrik i rapporten; rapportvyn, portföljens läsning av bilagan och genomläsningen av sparade rapporter läser rubriker. Godkände användaren varje steg direkt består avsnittet av en mening som säger det. Rapporter sparade före 1.2 saknar avsnittet, och batchverktyget skriver det inte, eftersom ingen användare rättar där.
+
+Det användaren skriver vid stoppen sparas alltså med rapporten. Startsidan och användarguiden säger det, och ber om inga personuppgifter.
 
 ## Förväntad potential och uppföljning
 

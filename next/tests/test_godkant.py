@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from caia import godkant as G  # noqa: E402
 from caia import kallmarkering as KM  # noqa: E402
 from caia import kommun  # noqa: E402
-from caia.calc import CalcModel  # noqa: E402
+from caia.calc import CalcModel, compute, render_markdown  # noqa: E402
 from caia.pipeline import BRIDGE  # noqa: E402
 from caia.web import app as A  # noqa: E402
 
@@ -567,3 +567,20 @@ def test_a_driver_matched_to_no_block_has_no_factors_to_compare():
     model.drivers.insert(0, CalcModel.from_dict({'action_name': 'x', 'target_year': 2030,
                                                  'drivers': [_driver(name='Övrigt')]}).drivers[0])
     assert [a for a in G.granska(model, _with_factors()) if a.falt in ('terr', 'cons', 'overlap')] == []
+
+
+def test_the_tool_reads_both_ways_the_engine_writes_a_band():
+    """tools/check_godkant.py reads the inputs back out of a saved kalkyl. A
+    medel outside min and max is written as three named values, and a driver
+    whose band it cannot read is left out of the check without a word."""
+    import importlib.util
+    path = pathlib.Path(__file__).parent.parent / 'tools' / 'check_godkant.py'
+    spec = importlib.util.spec_from_file_location('check_godkant', path)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    for da in ({'min': 0.064, 'med': 0.12, 'max': 0.11}, {'min': -0.05, 'med': -0.1, 'max': -0.2}):
+        model = CalcModel.from_dict({'action_name': 'x', 'target_year': 2030,
+                                     'drivers': [_driver(delta_a=da, delta_ef=0.0)]})
+        read = tool.indata(render_markdown(model, compute(model)))
+        assert len(read) == 1
+        assert read[0]['delta_a'] == pytest.approx((da['min'], da['med'], da['max']))

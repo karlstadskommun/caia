@@ -2,6 +2,8 @@
 
 För kommunens IT, som ska köra CAIA (Climate Action Impact Analysis) på en egen server. Beskrivningen gäller en Linuxserver (Debian eller Ubuntu) med nginx framför. Karlstads egen installation körs på Vercel och beskrivs i [DEPLOY.md](DEPLOY.md). Den här vägen kräver ingen Vercel.
 
+Ska servern köra CAIA åt flera kommuner, eller vill ni slippa stegen nedan: [SERVER.md](SERVER.md) gör samma sak med Docker och tre kommandon.
+
 ## Vad CAIA är, tekniskt
 
 CAIA är en Python-app (Flask) som körs med gunicorn. Den har ingen egen databas och ingen kö. Tre saker utanför servern behövs:
@@ -34,7 +36,17 @@ sudo -u caia /opt/caia/venv/bin/pip install -r /opt/caia/app/next/requirements-s
 
 ## 2. Kommunprofil
 
-Lägg profilen utanför repot, så att en uppdatering av koden aldrig rör den:
+Lägg profilen utanför repot, så att en uppdatering av koden aldrig rör den.
+
+**Snabbast: börja från kommunens öppna data.** `tools/ny_kommun.py` gör en profil ur mallen och fyller i det som SCB och SMHI redovisar för kommunen: de territoriella utsläppen per sektor och år, energianvändningen i bostäderna, folkmängden och transporternas andel av utsläppen. Den skriver också `KALLOR.md` i profilen, med vad som hämtades, varifrån och vad som fortfarande saknas. Servern behöver nå `statistikdatabasen.scb.se` och `nationellaemissionsdatabasen.smhi.se`.
+
+```
+cd /opt/caia/app/next && sudo /opt/caia/venv/bin/python tools/ny_kommun.py "<kommunens namn eller kod>" --out /etc/caia/kommun --plan "<namnet på er klimatplan>"
+sudo chown -R root:caia /etc/caia/kommun
+sudo chmod -R g+rX /etc/caia/kommun
+```
+
+Verktyget kontrollerar profilen när den är skriven (samma kontroll som nedan). Fortsätt sedan med listan nedan för det som inte finns i öppna data. Vill ni hellre börja från en tom mall:
 
 ```
 sudo cp -r /opt/caia/app/next/src/caia/kommuner/exempel /etc/caia/kommun
@@ -63,7 +75,7 @@ Vill ni prova innan profilen är ifylld går det att köra mallen som den är. D
 
 1. Skapa ett konto på [openrouter.ai](https://openrouter.ai) och fyll på krediter.
 2. Skapa en API-nyckel för CAIA och sätt en kreditgräns på nyckeln, så att en felkonfiguration inte kan kosta mer än ni bestämt. Tar krediterna slut svarar OpenRouter med fel och analysen stannar.
-3. Kontrollera OpenRouters villkor och inställningar för datahantering mot kommunens krav innan skarp användning. Allt användaren skriver och allt analysen tar fram skickas via OpenRouter till en leverantör som kör Claude. Be användarna att inte skriva in personuppgifter.
+3. Kontrollera OpenRouters villkor och inställningar för datahantering mot kommunens krav innan skarp användning. Allt användaren skriver och allt analysen tar fram skickas via OpenRouter till en leverantör som kör Claude. Be användarna att inte skriva in personuppgifter. Det användaren skriver vid stoppen sparas också ordagrant i rapporten, under *Användarens korrigeringar*, i installationens egen Supabase. Läser ni de sparade rapporterna tillsammans för att förbättra metoden (med service-rollen, som går förbi att varje användare bara ser sina egna), säg det till användarna i er egen information om personuppgiftsbehandlingen.
 4. Under Settings, Privacy hos OpenRouter: slå på **Zero Data Retention** för Anthropic och för övriga modeller, så går anropen bara till leverantörer som inte sparar något, och slå av alla fyra reglagen under **Data Training**.
 5. Ska anropen stanna i EU: uppgradera kontot till OpenRouters Business-plan och sätt `CAIA_OPENROUTER_REGION=eu`. Servern måste då också stå i EU, annars passerar texten ett annat land innan den når OpenRouter.
 
@@ -184,6 +196,7 @@ insert into caia.allowed (entry) values ('@kommun.se');
 
    Listan finns på två ställen med flit. `CAIA_ALLOWED_EMAILS` styr vem appen släpper in. Tabellen nås också direkt genom Supabases API med den publika nyckeln, förbi appen, och där är det `caia.allowed` som gäller. Skiljer de sig åt kan ett konto köra analyser men inte spara dem, och CAIA säger då att databasen inte släpper in kontot.
 4. Stäng av att vem som helst kan skapa ett konto. Inloggningssidan har en knapp för att skapa konto, och varje konto kan köra analyser på er OpenRouter-nyckel. Under Authentication, slå av **Allow new users to sign up**.
+   Sätt **Minimum password length** till 12 på samma ställe som nästa inställning. CAIA:s sidor säger att lösenordet ska ha minst 12 tecken, men det är Supabase som avgör, och ett nytt projekt godtar 6.
    Låt **Confirm email** vara påslaget (Authentication, Sign In / Providers, Email). Släpper ni in en hel domän (`@kommun.se`) är det bekräftelsen som visar att den som loggar in äger adressen. Med den avslagen markerar Supabase varje adress som bekräftad, och då kan den som får skapa ett konto skriva in en kollegas adress. Kontrollen står i steg 8.
 5. Lägg upp användarna själva: Authentication, Users, **Add user**, **Create new user**, med e-post och lösenord. Kryssa i att användaren ska bekräftas direkt.
 6. Hämta två värden under projektets API-inställningar: projektets adress (`SUPABASE_URL`) och den publika nyckeln (`SUPABASE_ANON_KEY`). Supabase kallar den publika nyckeln antingen *anon* (äldre projekt) eller *publishable* (`sb_publishable_...`). CAIA skickar den bara som `apikey`, vilket är så Supabase säger att båda ska användas ([Supabase om nycklarna](https://supabase.com/docs/guides/getting-started/api-keys)).

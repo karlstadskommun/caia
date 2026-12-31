@@ -22,6 +22,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+  # The Python image of deploy/server. Caddy's version is in caia_server.py.
+  - package-ecosystem: docker
+    directory: /next/deploy/server
+    schedule:
+      interval: monthly
   - package-ecosystem: github-actions
     directory: /
     schedule:

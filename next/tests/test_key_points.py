@@ -153,6 +153,33 @@ def test_a_share_is_percent_for_all_three_values_or_none():
     p = dict(p, enhet='andel', med='0,3', min='0,2', max='0,4')
     points = _texts(_run(f'evidenceKeyPoints([{{parameters: [{json.dumps(p)}]}}])'))
     assert points[1] == 'Andel: troligt 30 % (spann 20 % till 40 %).', points
+    # Troligt above both ends is not inside a span: the two are named instead.
+    p = dict(p, med='0,5')
+    points = _texts(_run(f'evidenceKeyPoints([{{parameters: [{json.dumps(p)}]}}])'))
+    assert points[1] == 'Andel: troligt 50 % (försiktigt 20 %, optimistiskt 40 %).', points
+
+
+@pytest.mark.parametrize('low, med, high, unit, shown', [
+    ('6,4 %', '12 %', '11 %', '%', 'troligt 12 % (försiktigt 6,4 %, optimistiskt 11 %).'),
+    ('−20 %', '−10 %', '−15 %', 'andel', 'troligt −10 % (försiktigt −20 %, optimistiskt −15 %).'),
+    ('30 000 (låg)', '45 000 (schablon)', '40 000', 'km', 'troligt 45 000 km (försiktigt 30 000, optimistiskt 40 000).'),
+    # In order, and not comparable: a span as before.
+    ('6,4 %', '11 %', '12 %', '%', 'troligt 11 % (spann 6,4 % till 12 %).'),
+    ('−0,02', '−0,04', '−0,09', 'kg', 'troligt −0,04 kg (spann −0,02 till −0,09).'),
+    ('900 000', '1,2 miljoner', '1,5 miljoner', 'km', 'troligt 1,2 miljoner km (spann 900 000 till 1,5 miljoner).'),
+])
+def test_an_assumption_out_of_order_is_named_however_it_is_written(low, med, high, unit, shown):
+    p = {'name': 'x', 'detail': 'Antagande', 'enhet': unit, 'min': low, 'med': med, 'max': high}
+    points = _texts(_run(f'evidenceKeyPoints([{{parameters: [{json.dumps(p)}]}}])'))
+    assert points[1].replace('\u00a0', ' ') == 'Antagande: ' + shown, points
+
+
+def test_the_results_range_holds_the_result():
+    span = {'net_lo': 10, 'net_hi': 11, 'window': [2026, 2030]}
+    points = _texts(_run(f'kalkylKeyPoints({{net: 12, year: 2030}}, {json.dumps(span)}, [])'))
+    assert points[1] == 'Lägst och högst av de tre scenarierna: 10 till 12 ton samma år.', points
+    points = _texts(_run(f'kalkylKeyPoints({{net: 10.5, year: 2030}}, {json.dumps(span)}, [])'))
+    assert points[1] == 'Med försiktiga och optimistiska antaganden: 10 till 11 ton samma år.', points
 
 
 def test_qa_remarks_are_the_remarks_only():

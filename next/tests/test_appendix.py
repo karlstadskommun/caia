@@ -19,7 +19,7 @@ from caia.appendix import (
     strip_handwritten_appendix,
 )
 from caia.calc import CalcModel, compute, render_appendix, render_markdown
-from caia.calc.engine import APPENDIX_HEADING, APPENDIX_STAMP, _pct, _sig
+from caia.calc.engine import APPENDIX_HEADING, APPENDIX_STAMP, _fmt, _pct, _sig
 from caia.pipeline import BRIDGE
 from caia.web import app as A
 
@@ -116,6 +116,27 @@ def test_the_inputs_show_the_trend_the_engine_uses():
     for text in (render_appendix(m, r), render_markdown(m, r)):
         assert 'BAU-trend A -2 %/år, EF -1,5 %/år; ' in text
         assert '(-1 till -3)' not in text
+
+
+def test_a_medel_outside_min_and_max_is_named_as_such_in_the_inputs():
+    """'12 % (6,4 till 11)' reads as a range that misses its own middle
+    (04-laddpunkter in the server package, 2026-12-24). The three scenarios are
+    named instead, and the numbers stay what the engine used."""
+    m = _model(_drv(delta_a={'min': 0.064, 'med': 0.12, 'max': 0.11}))
+    r = compute(m)
+    for text in (render_appendix(m, r), render_markdown(m, r)):
+        assert 'ΔA 6,4 / 12 / 11 % (min / medel / max), ΔEF ' in text
+        assert '6,4 till 11' not in text
+
+
+def test_the_target_year_span_names_medel_when_it_is_outside():
+    m = _model(_drv(delta_a={'min': -0.1, 'med': -0.3, 'max': -0.2}))
+    r = compute(m)
+    n = [_fmt(r[sc]['total']['years'][m.target_year]['net']) for sc in ('min', 'med', 'max')]
+    assert (f"Scenariospann (Netto {m.target_year}): {' / '.join(n)} ton CO2e/år "
+            "(min / medel / max).") in render_markdown(m, r)
+    ordered = _model(_drv(delta_a={'min': -0.1, 'med': -0.2, 'max': -0.3}))
+    assert 'ton CO2e/år (min–max).' in render_markdown(ordered, compute(ordered))
 
 
 def test_appendix_and_kalkyl_text_state_the_same_totals():

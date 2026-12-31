@@ -38,6 +38,15 @@ def _plain(text: str) -> str:
     ('Shift via ΔA, inte ΔEF.', 'Shift via ändrad aktivitet, inte ändrad utsläppsfaktor.'),
     ('Från 2,0e7 till 1,55e7 km/år.', 'Från 20 miljoner till 15,5 miljoner km/år.'),
     ('CoVe QA varnar.', 'Kvalitetsgranskningen varnar.'),
+    # The word after the hyphen was left behind: "kvalitetsgranskningen-granskningen"
+    # in the report of the server package's reference run (2026-12-24).
+    ('kalkylen, med CoVe QA-granskningen.', 'kalkylen, med kvalitetsgranskningen.'),
+    ('CoVe QA-granskningen av källor', 'Kvalitetsgranskningen av källor'),
+    ('en CoVe-granskning av kalkylen', 'en kvalitetsgranskning av kalkylen'),
+    ('enligt CoVe QA-granskningens anmärkningar', 'enligt kvalitetsgranskningens anmärkningar'),
+    ('i CoVe QA granskningen', 'i kvalitetsgranskningen'),
+    ('CoVe QA-stegen i denna analys', 'Kvalitetsgranskningsstegen i denna analys'),
+    ('kalkyl och CoVe-QA', 'kalkyl och kvalitetsgranskningen'),
     ('adoption_nådda × andel_utanför', 'adoption nådda × andel utanför'),
     ('Baslinje & BAU-analys för åtgärd: X', 'Baslinje-analys för åtgärd: X'),
     # Left alone: links, a code the library does not know, ordinary words.
@@ -129,6 +138,9 @@ console.log(JSON.stringify([
                target_year: 2030}, 7.6, 120, [2026, 2030]),
   heroFigures({net: 42, year: 2030}, {avg_net: 37, cum_net: 187, target_year: 2030}, 7.6, 120, [2026, 2030]),
   heroFigures({net: -3, year: 2030}, {cum_net: -10, cum_lo: -20, cum_hi: 4, target_year: 2030}, -8, 2, []),
+  // Medel above both ends in every number: each range reaches it.
+  heroFigures({net: 130, year: 2030}, {avg_net: 60, avg_lo: 5, avg_hi: 50, cum_net: 600, cum_lo: 26, cum_hi: 496,
+               target_year: 2030}, 7.6, 120, [2026, 2030]),
 ]));"""
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
         f.write(prog)
@@ -136,7 +148,7 @@ console.log(JSON.stringify([
         out = json.loads(subprocess.run(['node', f.name], check=True, capture_output=True, text=True).stdout)
     finally:
         os.unlink(f.name)
-    full, old, negative = out
+    full, old, negative, outside = out
     for text in ('Spann 2030', '7,6–120', 'Snitt per år 2026–2030', '>37 <', 'spann 5–99',
                  'Sammanlagt till 2030', '>187 <', 'spann 26–496'):
         assert text in full, text
@@ -144,3 +156,6 @@ console.log(JSON.stringify([
     assert 'Snitt per år' in old and 'spann' not in old
     # Negative ranges read in words, low first.
     assert '-8 till 2' in negative and 'spann -20 till 4' in negative
+    assert 'försiktigt till optimistiskt' in full
+    for text in ('7,6–130', 'lägst till högst av tre scenarier', 'spann 5–60', 'spann 26–600'):
+        assert text in outside, text

@@ -73,7 +73,9 @@ def client(monkeypatch):
 def test_a_gate_rerun_returns_the_reply_beside_the_version(client, route, step):
     c, sent = client
     body = c.post(route, json={'history': HISTORY, 'feedback': True}).get_json()
-    assert body == {'reply': 'Jag ändrade X.', 'output': f'## {step}\nny version'}
+    # change: which values the new version changed, for the report's section
+    # on the user's corrections (caia/korrigeringar.py); none here.
+    assert body == {'reply': 'Jag ändrade X.', 'output': f'## {step}\nny version', 'change': []}
     # The model got the comment in the frame; the request's history is not
     # what the page keeps, so nothing is written back.
     assert REPLY_OPEN in sent[step][-1]['content']

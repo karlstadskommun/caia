@@ -53,7 +53,23 @@ def openrouter_base_url() -> str:
     return OPENROUTER_BASE_URLS[region]
 
 SONNET = "anthropic/claude-sonnet-5.5"
+# Opus stays on 5.5 on purpose (2026-12-22). Opus 5.6 is one of Anthropic's
+# "Covered Models": prompts and answers are kept for 30 days, on Google and
+# Amazon too, unless Anthropic has granted the organization an exemption, and
+# OpenRouter lists no zero-retention provider for it. docs/security-review-2026-10.md says
+# that nothing is stored at the provider. That holds where the OpenRouter account
+# requires zero retention, as Karlstad's does: 5.6 then answers 404 "ZDR
+# violation (account settings)". An account without that setting is not stopped. COVERED_MODELS below keeps a swap from slipping through.
 OPUS = "anthropic/claude-opus-5.5"
+
+# Models that require 30-day retention, OpenRouter ids without a :batch suffix. Before adding a new
+# model above, check "Model-specific data retention requirements" on
+# https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+COVERED_MODELS = {
+    "anthropic/claude-opus-5.6",
+    "anthropic/claude-fable-5", "anthropic/claude-fable-5.1", "anthropic/claude-fable-5.2",
+    "anthropic/claude-mythos-5", "anthropic/claude-mythos-5.1", "anthropic/claude-mythos-5.2",
+}
 
 DEFAULT_MODEL = SONNET  # capable fallback for any unconfigured step
 

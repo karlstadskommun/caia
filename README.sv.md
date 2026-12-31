@@ -4,7 +4,7 @@ CAIA (Climate Action Impact Analysis) räknar ut klimatnyttan av en kommunal åt
 
 CAIA har två analystyper, som väljs innan analysen börjar: *prognos* (potentialläget) för en åtgärd som inte är genomförd än, och *uppföljning* (uppföljningsläget) för en insats som redan är gjord, där frågan är vad just de pengarna faktiskt har gett och vad som återstår.
 
-CAIA är utvecklat av Karlstads kommun inom Klimatneutrala Karlstad 2030, som stöds av Viable Cities. Henric Barkman, processledare på Karlstads kommun, tog fram verktyget: han beställde det och fattade metodbesluten. Koden skrevs med AI-assistenten Demi, som bygger på Claude. Det här är version 1.1.1; den första offentliga versionen var 1.0.0. Verktyget hette Zaid till oktober 2026, och det namnet står kvar på några ställen i dokumentationen.
+CAIA är utvecklat av Karlstads kommun inom Klimatneutrala Karlstad 2030, som stöds av Viable Cities. Henric Barkman, processledare på Karlstads kommun, tog fram verktyget: han beställde det och fattade metodbesluten. Koden skrevs med AI-assistenten Demi, som bygger på Claude. Det här är version 1.2.0; den första offentliga versionen var 1.0.0. Verktyget hette Zaid till oktober 2026, och det namnet står kvar på några ställen i dokumentationen.
 
 English: [README.md](README.md).
 
@@ -73,11 +73,12 @@ Samma analys utan webbläsare, på ett av referenspaketen:
 
 ## Installera för en kommun
 
+- **En eller flera kommuner på en server, med Docker**: [next/SERVER.md](next/SERVER.md). Ett kommando gör en kommunprofil ur öppna data och lägger upp kommunen med egen adress, inloggning och AI-nyckel.
 - **Egen server** (Linux, gunicorn, nginx): [next/INSTALL.md](next/INSTALL.md).
 - **Vercel**: [next/DEPLOY.md](next/DEPLOY.md).
 - **Ny kommunprofil**: kopiera `next/src/caia/kommuner/exempel/`, fyll i den och peka ut den med `CAIA_KOMMUN` eller `CAIA_KOMMUN_DIR`. INSTALL.md steg 2, och datafilernas format i [docs/DATAFORMAT.md](docs/DATAFORMAT.md).
 
-Innan en installation öppnas för de anställda: det användarna skriver skickas till en leverantör av språkmodeller utanför kommunen, via ert eget OpenRouter-konto. Som standard kan OpenRouter skicka anropen till leverantörer utanför EU. Ska de stanna i EU krävs OpenRouters Business-plan och `CAIA_OPENROUTER_REGION=eu`, och servern måste också stå i EU ([next/INSTALL.md](next/INSTALL.md)). Det dokumentationen säger om att Karlstads installation håller texten i EU beskriver Karlstads inställningar, inte koden. Säg till användarna att inte skriva personuppgifter, som användarguiden gör.
+Innan en installation öppnas för de anställda: det användarna skriver skickas till en leverantör av språkmodeller utanför kommunen, via ert eget OpenRouter-konto. Som standard kan OpenRouter skicka anropen till leverantörer utanför EU. Ska de stanna i EU krävs OpenRouters Business-plan och `CAIA_OPENROUTER_REGION=eu`, och servern måste också stå i EU ([next/INSTALL.md](next/INSTALL.md)). Det dokumentationen säger om att Karlstads installation håller texten i EU beskriver Karlstads inställningar, inte koden. Säg till användarna att inte skriva personuppgifter, som användarguiden gör. Det de skriver när de rättar ett steg sparas ordagrant i rapportens sista del, *Användarens korrigeringar*.
 
 ## Dokumentation
 

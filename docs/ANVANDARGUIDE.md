@@ -17,6 +17,8 @@ För dig som är tjänsteperson och ska köra en analys själv i CAIA (Climate A
 
 Beskriv åtgärden på gruppnivå: "40 anställda på förvaltningen", inte vilka de är. Klistrar du in text ur en ansökan eller ett tjänsteutlåtande, ta bort namn och kontaktuppgifter först.
 
+**Det du rättar med står kvar i rapporten.** Skriver du en rättelse eller en fråga vid ett stopp hamnar texten ordagrant i rapportens sista del, *Användarens korrigeringar*, och sparas med rapporten (avsnittet *Användarens korrigeringar* nedan). Den som driver CAIA läser de sparade rapporterna tillsammans för att hitta fel i metoden. Samma regel gäller alltså där: inga personuppgifter.
+
 **Logga in.** Sidan öppnas med en inloggningsruta för e-post och lösenord. Kontot måste vara godkänt av den som driver CAIA. Saknar du konto finns länken Skapa konto, men ett nytt konto släpps bara in om adressen är tillåten. En installation kan i stället ha ett gemensamt lösenord. Då har rutan bara ett lösenordsfält, och ingenting sparas på servern.
 
 ## Välj analystyp
@@ -62,6 +64,8 @@ En rättelse fungerar bäst när den är konkret och har ett tal: "Körsträckan
 Misslyckas en omkörning skriver sidan "Feedbacken kunde inte tillämpas. Den tidigare versionen till höger gäller fortfarande: försök igen, eller godkänn den som den är." Då är din rättelse inte med. Panelen visar den tidigare versionen igen, med en ruta ovanför som säger "Ändringen gick inte igenom. Det här är den tidigare versionen, och det är den du godkänner." och vad som gick fel. Klickar du på godkänn-knappen i det läget godkänner du alltså den version du ser, utan din rättelse. Vill du ha rättelsen med, skicka den en gång till i chatten. Rutan försvinner när en omkörning lyckas eller när du godkänner.
 
 Det du godkänner bygger nästa steg vidare på. Ett fel du släpper igenom tidigt följer med hela vägen.
+
+Varje rättelse och fråga som ledde till en omkörning står sist i rapporten, under *Användarens korrigeringar*, med vad du skrev, vad CAIA svarade och vilka värden som ändrades. En omkörning som misslyckades kommer inte med, eftersom din rättelse inte tillämpades.
 
 ### 1. Åtgärdsprofilen
 
@@ -118,11 +122,11 @@ I en uppföljning heter rubriken *Beräknad klimatnytta av insatsen* och rubrikt
 
 ### Spannet
 
-Under siffran finns en skala med Låg, Mellanscenario och Hög. Låg och hög är samma år i det försiktiga och det optimistiska scenariot. Sedan följer medel per år för 2026 till 2030 och det ackumulerade talet fram till målåret.
+Under siffran finns en skala med Låg, Mellanscenario och Hög. Låg och hög är samma år i det försiktiga och det optimistiska scenariot. Skulle det troliga scenariot någon gång hamna utanför dem går spannet från det lägsta till det högsta av de tre, och texten under säger det. Sedan följer medel per år för 2026 till 2030 och det ackumulerade talet fram till målåret.
 
 ### Grafen år för år
 
-När kalkylen är klar visar en graf hur nyttan byggs upp år för år, från det år åtgärden börjar till målåret. Den orange linjen är det troliga scenariot, det ljusa bandet går från det försiktiga till det optimistiska. Punkten är målåret, och dess värde är rubriktalet. Det grå fältet är åren 2026 till 2030, och den streckade linjen är medelvärdet för dem.
+När kalkylen är klar visar en graf hur nyttan byggs upp år för år, från det år åtgärden börjar till målåret. Den orange linjen är det troliga scenariot, det ljusa bandet går från det lägsta till det högsta av de tre scenarierna, oftast det försiktiga och det optimistiska. Punkten är målåret, och dess värde är rubriktalet. Det grå fältet är åren 2026 till 2030, och den streckade linjen är medelvärdet för dem.
 
 Grafen visar varför medelvärdet är lägre än rubriktalet för en åtgärd som växer fram: åren innan den är fullt utbyggd drar ner medlet. Texten under grafen säger båda talen. Citera rubriktalet som målårets minskning, och medelvärdet som medel för 2026 till 2030.
 
@@ -164,7 +168,7 @@ Nivåerna är hämtade ur rapportens del om osäkerhet, QA och beroenden, och mo
 
 Resten av rapporten står under **Rapportens delar**, en rad per avsnitt. Varje rad har avsnittets namn och en rad om vad det innehåller, till exempel scenariernas tal under *Beräknad klimatnytta* eller hur många källor *Källor och underlag* har. Klicka på raden för att fälla ut avsnittet, och en gång till för att fälla ihop det. **Visa alla delar** fäller ut allt på en gång, och **Fäll ihop alla** stänger det igen. Visas ingen stor siffra överst är *Beräknad klimatnytta* utfälld från början.
 
-Delarna är, i rapportens ordning: kort beskrivning av åtgärden, beräknad klimatnytta, *Vad åtgärden ändrar i verksamheten* (samma förändring som tonnen, i km, liter, m² eller den enhet drivaren räknas i, för målåret och som snitt per år; skrivet av kalkylmotorn), hur åtgärden minskar utsläppen, nyckelantaganden och beräkningsgrund, tidsprofil (när effekten kommer), osäkerhet, QA och beroenden, nästa steg, *Följ upp med* (en eller två indikatorer per bärande drivare, i enheter som antal elbilar eller m² renoverad yta, med dagens värde om underlaget har det och var det hämtas; finns inte i en uppföljning, där *Vad som behöver mätas* står under nästa steg), källor och underlag, den tekniska bilagan och *Talens ursprung*. Löptexten är skriven av språkmodellen. Läs delen om osäkerhet, QA och beroenden: där står varför nivåerna i bedömningen blev som de blev och vad kvalitetsgranskningen anmärkt på.
+Delarna är, i rapportens ordning: kort beskrivning av åtgärden, beräknad klimatnytta, *Vad åtgärden ändrar i verksamheten* (samma förändring som tonnen, i km, liter, m² eller den enhet drivaren räknas i, för målåret och som snitt per år; skrivet av kalkylmotorn), hur åtgärden minskar utsläppen, nyckelantaganden och beräkningsgrund, tidsprofil (när effekten kommer), osäkerhet, QA och beroenden, nästa steg, *Följ upp med* (en eller två indikatorer per bärande drivare, i enheter som antal elbilar eller m² renoverad yta, med dagens värde om underlaget har det och var det hämtas; finns inte i en uppföljning, där *Vad som behöver mätas* står under nästa steg), källor och underlag, den tekniska bilagan, *Talens ursprung* och *Användarens korrigeringar*. Löptexten är skriven av språkmodellen, utom i de tre sista delarna, som programmet skriver. Läs delen om osäkerhet, QA och beroenden: där står varför nivåerna i bedömningen blev som de blev och vad kvalitetsgranskningen anmärkt på.
 
 I den nedladdade texten heter *Nästa steg* *Rekommendation och nästa steg* och börjar med den samlade rekommendationen. På sidan står rekommendationen i bedömningen och inte en gång till i delen.
 
@@ -177,6 +181,12 @@ Sista delen är *Talens ursprung*: en tabell med varje tal kalkylen bygger på, 
 Finns rubriken **Kontrollera först** överst i delen, börja där. Den listar tal som saknar ursprung, där CAIA inte kunde hitta talet på det ställe det sades komma ifrån, eller som avviker tydligt från det du godkände i steg 3 och 4. Talen kan vara rätt, men någon behöver slå upp dem innan rapporten används som underlag. Lägg också märke till hur många tal som är märkta antagande, och om de stora talen hör dit.
 
 Jämförelsen med det du godkände fångar inte allt, till exempel inte ett bytt tecken eller en liten ändring. Läs därför också tabellen mot antagandena i steg 4.
+
+### Användarens korrigeringar
+
+Sista delen redovisar hur analysen rättades på vägen. Programmet skriver den, inte språkmodellen. För varje gång du skrev i chatten i stället för att godkänna står vilket steg det gällde, din text ordagrant, vad CAIA svarade i chatten och vilka tal eller val i stegets fält som ändrades, till exempel "Drivare 1 · A0: 3,0e6 → 2,5e6". Står det att inga tal eller val ändrades kan texten ändå ha formulerats om. Vid profilen räknas en följdfråga från CAIA och ditt svar på den till samma rättelse. En omräkning med anmärkningarna står också här, med anmärkningarna och hur resultatet ändrades. Godkände du varje steg direkt säger delen bara det.
+
+Delen finns för att den som driver CAIA ska kunna läsa många rapporter tillsammans och se var metoden behöver rättas: rättar flera användare samma sak i samma steg är det troligen metoden som har fel, inte åtgärderna. Ingenting ändras automatiskt av det.
 
 ### Den tekniska bilagan
 
@@ -196,7 +206,7 @@ Varje parameter står med sin beskrivning, och under den det id som rapportens *
 
 När du loggat in med eget konto sparas rapporten automatiskt när den är klar. Sidan visar "Sparar..." och sedan "Sparat". Står det "Sparfel - rapporten är inte sparad", ladda ner rapporten innan du gör något annat. Dina sparade rapporter finns under **Sparade analyser** överst. Du ser bara dina egna, och bara de 30 senaste. I en installation med gemensamt lösenord i stället för konton sparas ingenting: ladda ner rapporten.
 
-Det som sparas och laddas ner är rapporttexten med den tekniska bilagan och *Talens ursprung*. Analysunderlaget, grafen, skalan med låg och hög och varningarna under siffran följer inte med. De finns bara så länge den färdiga analysen är öppen i fliken, och de visas inte när du öppnar en sparad rapport. Vill du ha dem kvar, skriv ut eller spara som PDF medan analysen är öppen.
+Det som sparas och laddas ner är rapporttexten med den tekniska bilagan, *Talens ursprung* och *Användarens korrigeringar*. Analysunderlaget, grafen, skalan med låg och hög och varningarna under siffran följer inte med. De finns bara så länge den färdiga analysen är öppen i fliken, och de visas inte när du öppnar en sparad rapport. Vill du ha dem kvar, skriv ut eller spara som PDF medan analysen är öppen.
 
 **Skriv ut eller spara som PDF** öppnar webbläsarens utskrift med siffran, grafen och rapporten, utan chatten och knapparna. Utskriften har alla delar utfällda, och de du hade ihopfällda fälls ihop igen efteråt. Välj "Spara som PDF" som skrivare för att få en fil att skicka vidare. Sist står att rapporten är framtagen med CAIA och att siffrorna är estimat.
 
