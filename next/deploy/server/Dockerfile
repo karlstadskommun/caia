@@ -2,7 +2,7 @@
 # One image for every municipality; the profile and the settings come from
 # outside, so the image holds no municipality's data and no secrets.
 # Guide: next/SERVER.md. deploy/server/caia_server.py builds and runs it.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
